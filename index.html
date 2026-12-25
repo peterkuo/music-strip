@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2efe7">
+  <meta name="description" content="Music Strip — a quiet hand-cranked punched paper music box with Web Audio brass comb chimes and shareable URL links.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Music Strip">
+  <meta property="og:description" content="Punch an 8–16 beat paper melody, add a short note, and share a link. Crank to play warm brass music box tones offline.">
+  <title>Music Strip</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./strip.js"></script>
+  <script defer src="./audio.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body data-mode="compose">
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle">Music Strip</strong>
+        <span class="meta-line" dir="ltr"><small id="version">v001 · Beta</small><small class="author-tag"> by TaiOne</small></span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="muteBtn" type="button" class="icon-btn" aria-label="Mute" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path class="wave-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path class="wave-off" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <!-- Compose toolbar (hidden in listener/receive mode) -->
+    <section id="composeBar" class="compose-bar" aria-label="Templates and note">
+      <div id="presetRow" class="preset-row" role="group" aria-label="Templates"></div>
+      <div class="compose-subrow">
+        <input id="noteInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" data-placeholder="notePlaceholder" placeholder="Short note for the listener (optional)" aria-label="Dedication note">
+        <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
+          <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
+          <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
+          <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Listener dedication card (shown in listener/receive mode) -->
+    <section id="listenerCard" class="listener-card" hidden>
+      <p id="listenerNote" class="listener-note" dir="auto"></p>
+      <span id="listenerBeats" class="listener-meta" dir="ltr"></span>
+    </section>
+
+    <!-- Main Music Box Deck: punched strip + brass hand crank -->
+    <section class="music-box" dir="ltr">
+      <div class="strip-panel">
+        <div class="strip-header">
+          <span id="stripHint" class="strip-hint" dir="auto" data-text="punchHint">Tap dots to punch notes</span>
+          <span id="beatCounter" class="beat-counter" aria-live="off">01 / 16</span>
+        </div>
+
+        <!-- Compose grid viewport (stationary sheet with gliding brass comb line) -->
+        <div id="composeViewport" class="strip-scroll" role="region" aria-label="Punched paper music strip">
+          <div id="stripGrid" class="strip-grid">
+            <div class="sprocket-row sprocket-top" aria-hidden="true"></div>
+            <div id="cellsLayer" class="cells-layer"></div>
+            <div class="sprocket-row sprocket-bottom" aria-hidden="true"></div>
+            <div id="playhead" class="playhead" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Receive/listener sliding paper viewport (fixed brass comb on left, paper feeds left) -->
+        <div id="receiveViewport" class="receive-viewport" hidden>
+          <div id="combTeeth" class="comb-teeth" aria-hidden="true"></div>
+          <div class="receive-slot">
+            <div id="receivePaper" class="receive-paper">
+              <div class="sprocket-row sprocket-top" aria-hidden="true"></div>
+              <div id="receiveHoles" class="receive-holes" aria-hidden="true"></div>
+              <div class="sprocket-row sprocket-bottom" aria-hidden="true"></div>
+            </div>
+            <div class="comb-line" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p id="statusLine" class="status-line" role="status" aria-live="polite" dir="auto"></p>
+      </div>
+
+      <!-- Tactile Brass Hand Crank -->
+      <aside class="crank-panel">
+        <div class="crank-stage">
+          <button id="crankWheel" type="button" class="crank-wheel" aria-label="Hand crank">
+            <svg class="crank-svg" viewBox="0 0 180 180" width="164" height="164" aria-hidden="true">
+              <circle cx="90" cy="90" r="76" class="crank-track"/>
+              <circle cx="90" cy="90" r="76" class="crank-progress" id="crankProgress"/>
+              <g class="crank-ticks">
+                <line x1="90" y1="10" x2="90" y2="18"/>
+                <line x1="170" y1="90" x2="162" y2="90"/>
+                <line x1="90" y1="170" x2="90" y2="162"/>
+                <line x1="10" y1="90" x2="18" y2="90"/>
+              </g>
+              <g id="crankArm" class="crank-arm" transform="rotate(0 90 90)">
+                <circle cx="90" cy="90" r="14" class="crank-hub"/>
+                <line x1="90" y1="90" x2="90" y2="30" class="crank-bar"/>
+                <circle cx="90" cy="90" r="5" class="crank-pin"/>
+                <circle cx="90" cy="28" r="15" class="crank-knob"/>
+                <circle cx="90" cy="28" r="6" class="crank-knob-inner"/>
+              </g>
+            </svg>
+          </button>
+          <span class="crank-hint" data-text="crankHint" dir="auto">Drag in a circle or hold below to turn</span>
+        </div>
+
+        <div class="crank-actions" dir="auto">
+          <button id="holdBtn" type="button" class="btn-primary" data-text="holdToTurn">Hold to turn</button>
+          <div class="action-pair">
+            <button id="autoBtn" type="button" class="btn-soft" aria-pressed="false" data-text="autoTurn">Auto turn</button>
+            <button id="rewindBtn" type="button" class="btn-soft" data-text="rewind">Rewind</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom calm utility row (Share prominent per R053; Clear separated safely) -->
+    <footer class="main-actions">
+      <div class="main-actions-left">
+        <button id="shareBtn" type="button" class="btn-accent">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+        <button id="modeToggleBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
+      </div>
+      <div class="main-actions-right">
+        <button id="undoBtn" type="button" class="btn-soft" hidden data-text="undo">Undo</button>
+        <button id="clearBtn" type="button" class="btn-danger-ghost" data-text="clear">Clear</button>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="errorBanner" class="error-banner" hidden>
+      <span data-text="errorBanner">Something unexpected happened.</span>
+      <button id="reloadBtn" type="button" class="btn-soft" data-text="reloadBtn">Reset &amp; reload</button>
+    </div>
+  </main>
+
+  <!-- Help Dialog (first dialog in DOM for site.js) -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3 data-text="helpHow">How to play</h3>
+      <p id="helpPlayBody"></p>
+      <p id="helpComposeBody"></p>
+      <p id="helpShareBody"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="helpPrefs">Preferences</h3>
+      <label class="pref-row" for="tempoSelect">
+        <span data-text="tempoLabel">Winding pace</span>
+        <select id="tempoSelect">
+          <option value="0" data-text="tempoSlow">Slow</option>
+          <option value="1" data-text="tempoCalm">Calm</option>
+          <option value="2" data-text="tempoBrisk">Brisk</option>
+        </select>
+      </label>
+      <p class="muted-note" data-text="soundNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="helpPrivacy">Audio &amp; privacy</h3>
+      <p id="helpAudioBody"></p>
+      <p class="muted-note" data-text="openLinkHint"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="music-strip.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=music-strip&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <!-- Share Dialog -->
+  <dialog id="shareDialog" aria-labelledby="shareHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="shareHeading" data-text="shareTitle">Share this music strip</h2>
+      <button id="closeShare" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <p data-text="shareDesc"></p>
+    <input id="shareUrl" type="text" readonly dir="ltr" aria-label="Share link">
+    <div class="share-actions">
+      <button id="copyShareBtn" type="button" class="btn-accent" data-text="copyLink">Copy link</button>
+      <button id="nativeShareBtn" type="button" class="btn-soft" hidden data-text="nativeShare">System share</button>
+    </div>
+    <p id="shareStatus" class="muted-note" role="status" aria-live="polite"></p>
+  </dialog>
+</body>
+</html>

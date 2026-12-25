@@ -1,0 +1,4748 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2efe7">
+  <meta name="description" content="Music Strip — a quiet hand-cranked punched paper music box with Web Audio brass comb chimes and shareable URL links.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Music Strip">
+  <meta property="og:description" content="Punch an 8–16 beat paper melody, add a short note, and share a link. Crank to play warm brass music box tones offline.">
+  <title>Music Strip</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f2efe7;
+  --surface: #fbf9f3;
+  --surface-dim: #e7e1d4;
+  --paper: #fdfbf6;
+  --ink: #2a2622;
+  --ink-soft: #5f574e;
+  --accent: #8c6a32;
+  --accent-hover: #735524;
+  --accent-soft: #ece2cc;
+  --brass-hi: #c9a35d;
+  --brass-deep: #5e4721;
+  --line: #d6cfc0;
+  --line-soft: #e6e0d2;
+  --danger: #8f3f36;
+  --danger-soft: #f3e4e1;
+  --radius: 14px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  --cell-w: 42px;
+  --cell-h: 26px;
+  --label-w: 36px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root {
+    --top-gap: clamp(40px, 6svh, 72px);
+  }
+}
+
+@media (max-height: 500px) {
+  :root {
+    --top-gap: 28px;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(14px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.shell {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.brand-group strong {
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  user-select: text;
+}
+
+.meta-line small {
+  font-size: inherit;
+}
+
+.author-tag {
+  opacity: 0.78;
+}
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* Form & button baselines */
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  padding: 0 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+button:hover:not(:disabled), #offline:hover {
+  background: var(--surface-dim);
+}
+
+button:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11rem;
+  white-space: nowrap;
+  font-size: 0.94rem;
+  padding: 0 10px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+#muteBtn .wave-off { display: none; }
+#muteBtn[aria-pressed="true"] .wave-on { display: none; }
+#muteBtn[aria-pressed="true"] .wave-off { display: inline; }
+#muteBtn[aria-pressed="true"] {
+  background: var(--surface-dim);
+  color: var(--ink-soft);
+}
+
+/* Compose bar */
+.compose-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body[data-mode="receive"] .compose-bar {
+  display: none;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preset-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+}
+
+.preset-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.compose-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#noteInput {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+  padding: 8px 14px;
+  font-size: 0.96rem;
+}
+
+#noteInput::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.78;
+}
+
+.seg-group {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.seg-btn {
+  border: 0;
+  border-radius: 0;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.seg-btn + .seg-btn {
+  border-inline-start: 1px solid var(--line-soft);
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fffef9;
+  font-weight: 600;
+}
+
+/* Listener dedication card */
+.listener-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.listener-note {
+  margin: 0;
+  font-size: clamp(1.08rem, 3vw, 1.35rem);
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.listener-meta {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Main Music Box Deck */
+.music-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+}
+
+@media (min-width: 880px) {
+  .music-box {
+    grid-template-columns: minmax(0, 1fr) 224px;
+    align-items: stretch;
+    padding: 18px;
+    gap: 18px;
+  }
+}
+
+.strip-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 2px;
+}
+
+.strip-hint {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.beat-counter {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Compose Paper Strip */
+.strip-scroll {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  -webkit-overflow-scrolling: touch;
+}
+
+.strip-grid {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 100%;
+  background: var(--paper);
+}
+
+.sprocket-row {
+  height: 16px;
+  display: flex;
+  align-items: center;
+  background: #f5f1e6;
+}
+
+.sprocket-top {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.sprocket-bottom {
+  border-top: 1px solid var(--line-soft);
+}
+
+.sprocket-pad {
+  width: var(--label-w);
+  flex-shrink: 0;
+}
+
+.sprocket-hole-cell {
+  width: var(--cell-w);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sprocket-hole {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-dim);
+  border: 1px solid var(--line);
+}
+
+.cells-layer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.pitch-row {
+  display: flex;
+  align-items: stretch;
+  height: var(--cell-h);
+}
+
+.pitch-row + .pitch-row {
+  border-top: 1px solid #ede8db;
+}
+
+.pitch-row.tonic {
+  background: rgba(140, 106, 50, 0.045);
+}
+
+.pitch-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: var(--label-w);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  background: #f5f1e6;
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+
+.pitch-row.active-pluck .pitch-label {
+  background: var(--accent-soft);
+  color: var(--brass-deep);
+}
+
+.punch-cell {
+  position: relative;
+  width: var(--cell-w);
+  height: var(--cell-h);
+  min-width: var(--cell-w);
+  min-height: var(--cell-h);
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.punch-cell:hover:not(:disabled) {
+  background: rgba(140, 106, 50, 0.08);
+}
+
+.punch-cell.beat-major {
+  border-left: 1px solid #ded7c6;
+}
+
+.punch-cell.current-col {
+  background: rgba(140, 106, 50, 0.11);
+}
+
+.punch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #dcd4c3;
+  transition: transform 0.12s ease, background-color 0.12s ease, width 0.12s ease, height 0.12s ease;
+  pointer-events: none;
+}
+
+.punch-cell[aria-pressed="true"] .punch-dot {
+  width: 15px;
+  height: 15px;
+  background: #3a3026;
+  border: 1.5px solid var(--brass-hi);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.punch-cell.plucked .punch-dot {
+  background: var(--accent);
+  border-color: #fff6dc;
+  transform: scale(1.18);
+}
+
+/* Smooth playhead line in Compose mode */
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--label-w);
+  width: 2px;
+  background: var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 2;
+  transform: translate3d(21px, 0, 0);
+  will-change: transform;
+}
+
+/* Receive / Listener sliding music box viewport */
+.receive-viewport {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #3a3128;
+  overflow: hidden;
+  min-height: calc(var(--cell-h) * 12 + 34px);
+}
+
+.comb-teeth {
+  width: 58px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: 16px;
+  background: linear-gradient(90deg, #4b3e30 0%, #5c4b37 65%, #3d3226 100%);
+  border-right: 2px solid var(--brass-hi);
+  z-index: 3;
+}
+
+.comb-tine {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-inline-end: 2px;
+  justify-content: flex-end;
+}
+
+.comb-tine-bar {
+  height: 5px;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(180deg, #d9bc80 0%, #9b7738 100%);
+  transition: transform 0.09s ease, filter 0.09s ease;
+}
+
+.comb-tine.ringing .comb-tine-bar {
+  filter: brightness(1.38);
+  transform: scaleX(1.08) translateY(-1px);
+}
+
+.receive-slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: #2f2720;
+}
+
+.receive-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--paper);
+  border-inline: 1px solid #d5ccb8;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.receive-holes {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.receive-row {
+  position: relative;
+  height: var(--cell-h);
+  flex: 1;
+  border-top: 1px solid #ede8db;
+}
+
+.receive-row:first-child {
+  border-top: 0;
+}
+
+.receive-hole {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: #3a3026;
+  border: 1.5px solid var(--brass-hi);
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+.receive-hole.ringing {
+  background: var(--accent);
+  border-color: #fff5d6;
+  transform: scale(1.22);
+}
+
+.receive-beat-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #e1d9c6;
+  pointer-events: none;
+}
+
+.comb-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 38px;
+  width: 2px;
+  background: rgba(198, 157, 81, 0.72);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.status-line {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  padding-inline: 2px;
+}
+
+/* Hand Crank Deck */
+.crank-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+}
+
+.crank-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.crank-wheel {
+  position: relative;
+  width: 164px;
+  height: 164px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.crank-wheel:hover:not(:disabled) {
+  background: transparent;
+}
+
+.crank-wheel:active {
+  cursor: grabbing;
+  filter: none;
+}
+
+.crank-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.crank-track {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 10;
+}
+
+.crank-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 90px 90px;
+  stroke-dasharray: 477.52;
+  stroke-dashoffset: 477.52;
+}
+
+.crank-ticks line {
+  stroke: var(--ink-soft);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+
+.crank-hub {
+  fill: var(--surface-dim);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.crank-bar {
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.crank-pin {
+  fill: var(--brass-deep);
+}
+
+.crank-knob {
+  fill: var(--accent);
+  stroke: var(--brass-hi);
+  stroke-width: 2;
+}
+
+.crank-knob-inner {
+  fill: #e8cfa0;
+  opacity: 0.85;
+}
+
+.crank-hint {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  text-align: center;
+  max-width: 14rem;
+}
+
+.crank-actions {
+  width: 100%;
+  max-width: 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-pair {
+  display: flex;
+  gap: 8px;
+}
+
+.action-pair > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 0.9rem;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: #fffef9;
+  font-weight: 600;
+  min-height: 48px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-primary.turning {
+  background: var(--brass-deep);
+}
+
+.btn-soft {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.btn-soft[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.btn-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: #fffef9;
+  font-weight: 600;
+  padding: 0 16px;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--danger);
+}
+
+.btn-danger-ghost.armed {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  font-weight: 600;
+}
+
+/* Bottom actions */
+.main-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.main-actions-left, .main-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Non-shifting Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(10px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #2a2622;
+  color: #faf7f0;
+  font-size: 0.92rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 40;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 0.92rem;
+}
+
+/* Dialogs */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop {
+  background: rgba(42, 38, 34, 0.36);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+dialog p {
+  margin: 0.35rem 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.help-section + .help-section {
+  border-top: 1px solid var(--line-soft);
+  margin-top: 0.85rem;
+  padding-top: 0.4rem;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 0.4rem;
+}
+
+.pref-row select {
+  min-width: 7.5rem;
+}
+
+.muted-note {
+  font-size: 0.87rem;
+  color: var(--ink-soft);
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  padding: 10px 14px;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+}
+
+#update[hidden] { display: none; }
+#update {
+  display: inline-block;
+  margin-top: 0.75rem;
+  max-width: 100%;
+  padding: 8px 14px;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+dialog footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-links summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+}
+
+/* Version history disclosure */
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.82rem; color: var(--ink-soft); }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-dim);
+  color: var(--ink);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+}
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+/* Share Dialog */
+#shareUrl {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  margin-block: 10px 12px;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-actions > button {
+  flex: 1 1 8rem;
+}
+
+/* Mobile compact layout */
+@media (max-width: 520px) {
+  :root {
+    --top-gap: 20px;
+    --cell-w: 38px;
+    --cell-h: 21px;
+    --label-w: 32px;
+  }
+
+  .shell {
+    gap: 10px;
+  }
+
+  .listener-card {
+    padding: 12px 14px;
+  }
+
+  .music-box {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .crank-panel {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .crank-stage {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .crank-wheel {
+    width: 118px;
+    height: 118px;
+  }
+
+  .crank-hint {
+    font-size: 0.72rem;
+    max-width: 8.2rem;
+    line-height: 1.3;
+  }
+
+  .crank-actions {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .comb-line {
+    left: 28px;
+  }
+}
+
+@media (max-height: 500px) {
+  :root {
+    --cell-h: 22px;
+  }
+  .crank-wheel {
+    width: 128px;
+    height: 128px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body data-mode="compose">
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle">Music Strip</strong>
+        <span class="meta-line" dir="ltr"><small id="version">v001 · Beta</small><small class="author-tag"> by TaiOne</small></span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="muteBtn" type="button" class="icon-btn" aria-label="Mute" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path class="wave-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path class="wave-off" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <!-- Compose toolbar (hidden in listener/receive mode) -->
+    <section id="composeBar" class="compose-bar" aria-label="Templates and note">
+      <div id="presetRow" class="preset-row" role="group" aria-label="Templates"></div>
+      <div class="compose-subrow">
+        <input id="noteInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" data-placeholder="notePlaceholder" placeholder="Short note for the listener (optional)" aria-label="Dedication note">
+        <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
+          <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
+          <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
+          <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Listener dedication card (shown in listener/receive mode) -->
+    <section id="listenerCard" class="listener-card" hidden>
+      <p id="listenerNote" class="listener-note" dir="auto"></p>
+      <span id="listenerBeats" class="listener-meta" dir="ltr"></span>
+    </section>
+
+    <!-- Main Music Box Deck: punched strip + brass hand crank -->
+    <section class="music-box" dir="ltr">
+      <div class="strip-panel">
+        <div class="strip-header">
+          <span id="stripHint" class="strip-hint" dir="auto" data-text="punchHint">Tap dots to punch notes</span>
+          <span id="beatCounter" class="beat-counter" aria-live="off">01 / 16</span>
+        </div>
+
+        <!-- Compose grid viewport (stationary sheet with gliding brass comb line) -->
+        <div id="composeViewport" class="strip-scroll" role="region" aria-label="Punched paper music strip">
+          <div id="stripGrid" class="strip-grid">
+            <div class="sprocket-row sprocket-top" aria-hidden="true"></div>
+            <div id="cellsLayer" class="cells-layer"></div>
+            <div class="sprocket-row sprocket-bottom" aria-hidden="true"></div>
+            <div id="playhead" class="playhead" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Receive/listener sliding paper viewport (fixed brass comb on left, paper feeds left) -->
+        <div id="receiveViewport" class="receive-viewport" hidden>
+          <div id="combTeeth" class="comb-teeth" aria-hidden="true"></div>
+          <div class="receive-slot">
+            <div id="receivePaper" class="receive-paper">
+              <div class="sprocket-row sprocket-top" aria-hidden="true"></div>
+              <div id="receiveHoles" class="receive-holes" aria-hidden="true"></div>
+              <div class="sprocket-row sprocket-bottom" aria-hidden="true"></div>
+            </div>
+            <div class="comb-line" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p id="statusLine" class="status-line" role="status" aria-live="polite" dir="auto"></p>
+      </div>
+
+      <!-- Tactile Brass Hand Crank -->
+      <aside class="crank-panel">
+        <div class="crank-stage">
+          <button id="crankWheel" type="button" class="crank-wheel" aria-label="Hand crank">
+            <svg class="crank-svg" viewBox="0 0 180 180" width="164" height="164" aria-hidden="true">
+              <circle cx="90" cy="90" r="76" class="crank-track"/>
+              <circle cx="90" cy="90" r="76" class="crank-progress" id="crankProgress"/>
+              <g class="crank-ticks">
+                <line x1="90" y1="10" x2="90" y2="18"/>
+                <line x1="170" y1="90" x2="162" y2="90"/>
+                <line x1="90" y1="170" x2="90" y2="162"/>
+                <line x1="10" y1="90" x2="18" y2="90"/>
+              </g>
+              <g id="crankArm" class="crank-arm" transform="rotate(0 90 90)">
+                <circle cx="90" cy="90" r="14" class="crank-hub"/>
+                <line x1="90" y1="90" x2="90" y2="30" class="crank-bar"/>
+                <circle cx="90" cy="90" r="5" class="crank-pin"/>
+                <circle cx="90" cy="28" r="15" class="crank-knob"/>
+                <circle cx="90" cy="28" r="6" class="crank-knob-inner"/>
+              </g>
+            </svg>
+          </button>
+          <span class="crank-hint" data-text="crankHint" dir="auto">Drag in a circle or hold below to turn</span>
+        </div>
+
+        <div class="crank-actions" dir="auto">
+          <button id="holdBtn" type="button" class="btn-primary" data-text="holdToTurn">Hold to turn</button>
+          <div class="action-pair">
+            <button id="autoBtn" type="button" class="btn-soft" aria-pressed="false" data-text="autoTurn">Auto turn</button>
+            <button id="rewindBtn" type="button" class="btn-soft" data-text="rewind">Rewind</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom calm utility row (Share prominent per R053; Clear separated safely) -->
+    <footer class="main-actions">
+      <div class="main-actions-left">
+        <button id="shareBtn" type="button" class="btn-accent">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+        <button id="modeToggleBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
+      </div>
+      <div class="main-actions-right">
+        <button id="undoBtn" type="button" class="btn-soft" hidden data-text="undo">Undo</button>
+        <button id="clearBtn" type="button" class="btn-danger-ghost" data-text="clear">Clear</button>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="errorBanner" class="error-banner" hidden>
+      <span data-text="errorBanner">Something unexpected happened.</span>
+      <button id="reloadBtn" type="button" class="btn-soft" data-text="reloadBtn">Reset &amp; reload</button>
+    </div>
+  </main>
+
+  <!-- Help Dialog (first dialog in DOM for site.js) -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3 data-text="helpHow">How to play</h3>
+      <p id="helpPlayBody"></p>
+      <p id="helpComposeBody"></p>
+      <p id="helpShareBody"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="helpPrefs">Preferences</h3>
+      <label class="pref-row" for="tempoSelect">
+        <span data-text="tempoLabel">Winding pace</span>
+        <select id="tempoSelect">
+          <option value="0" data-text="tempoSlow">Slow</option>
+          <option value="1" data-text="tempoCalm">Calm</option>
+          <option value="2" data-text="tempoBrisk">Brisk</option>
+        </select>
+      </label>
+      <p class="muted-note" data-text="soundNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="helpPrivacy">Audio &amp; privacy</h3>
+      <p id="helpAudioBody"></p>
+      <p class="muted-note" data-text="openLinkHint"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=music-strip&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <!-- Share Dialog -->
+  <dialog id="shareDialog" aria-labelledby="shareHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="shareHeading" data-text="shareTitle">Share this music strip</h2>
+      <button id="closeShare" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <p data-text="shareDesc"></p>
+    <input id="shareUrl" type="text" readonly dir="ltr" aria-label="Share link">
+    <div class="share-actions">
+      <button id="copyShareBtn" type="button" class="btn-accent" data-text="copyLink">Copy link</button>
+      <button id="nativeShareBtn" type="button" class="btn-soft" hidden data-text="nativeShare">System share</button>
+    </div>
+    <p id="shareStatus" class="muted-note" role="status" aria-live="polite"></p>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "title": "Music Strip",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "clearConfirm": "Tap again to clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "presetGoodnight": "Goodnight",
+    "presetRain": "Light rain",
+    "presetWalk": "Evening walk",
+    "presetLight": "First light",
+    "presetWindow": "By the window",
+    "presetGoodnightNote": "Goodnight, rest well.",
+    "presetRainNote": "Soft rain on the window.",
+    "presetWalkNote": "A quiet evening walk.",
+    "presetLightNote": "First light in the room.",
+    "presetWindowNote": "A small tune for you.",
+    "beatsLabel": "Beats",
+    "notePlaceholder": "Short note for the listener (optional)",
+    "noteAria": "Dedication note",
+    "noteEmpty": "For you",
+    "crankLabel": "Hand crank",
+    "crankHint": "Drag in a circle or hold below to turn",
+    "holdToTurn": "Hold to turn",
+    "autoTurn": "Auto turn",
+    "stopTurn": "Stop",
+    "rewind": "Rewind",
+    "undo": "Undo",
+    "share": "Share",
+    "shareTitle": "Share this music strip",
+    "shareDesc": "The melody and short note are packed directly into the link hash (#s=…). Nothing is uploaded.",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Select the link above to copy",
+    "nativeShare": "System share",
+    "previewGift": "Open listener view",
+    "editStrip": "Edit / compose",
+    "cleared": "Strip cleared",
+    "restored": "Strip restored",
+    "mute": "Mute",
+    "unmute": "Sound on",
+    "tempoLabel": "Winding pace",
+    "tempoSlow": "Slow",
+    "tempoCalm": "Calm",
+    "tempoBrisk": "Brisk",
+    "soundNote": "On phones, turn off silent mode if you hear nothing.",
+    "helpHow": "How to play",
+    "helpPlayBody": "Drag the **brass crank** in a circle to feed the paper strip past the comb at your own pace, or hold **Hold to turn** (press **Space** on desktop) for a steady pass.",
+    "helpComposeBody": "Tap any grid dot to **punch or remove a note**. Try the five quiet templates, switch between **8, 12, or 16 beats**, and add a short dedication note.",
+    "helpShareBody": "Tap **Share** to compress the melody and note into the link hash. Opening the link enters the quiet listener view with **zero uploads** and no account.",
+    "helpPrefs": "Preferences",
+    "helpPrivacy": "Audio & privacy",
+    "helpAudioBody": "Every brass tine is synthesized locally with Web Audio only while you play. **No silent keep-alive audio** runs in the background.",
+    "otherApps": "More apps by TaiOne ↗",
+    "otherAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "errorBanner": "Something unexpected happened.",
+    "reloadBtn": "Reset & reload",
+    "stripAria": "Punched paper music strip",
+    "stepLabel": "Beat",
+    "openLinkHint": "Opening a shared link keeps your local draft safe until you choose to edit.",
+    "doneTurn": "End of strip — turn again to replay",
+    "invalidLink": "Incomplete link; loaded the default strip.",
+    "punchHint": "Tap dots to punch notes"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "title": "手搖紙帶音樂盒",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清空",
+    "clearConfirm": "再按一次清空",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "presetGoodnight": "晚安",
+    "presetRain": "微雨",
+    "presetWalk": "散步",
+    "presetLight": "晨光",
+    "presetWindow": "窗邊",
+    "presetGoodnightNote": "晚安，今天也辛苦了。",
+    "presetRainNote": "窗邊下著微雨。",
+    "presetWalkNote": "一起散步吧。",
+    "presetLightNote": "早安，晨光進來了。",
+    "presetWindowNote": "留一小段旋律給你。",
+    "beatsLabel": "拍數",
+    "notePlaceholder": "留一句短題字（選填）",
+    "noteAria": "題字",
+    "noteEmpty": "給你的旋律",
+    "crankLabel": "手搖把",
+    "crankHint": "畫圓滑動或長按勻速轉動",
+    "holdToTurn": "長按轉動",
+    "autoTurn": "自動轉動",
+    "stopTurn": "停止",
+    "rewind": "倒回開頭",
+    "undo": "復原",
+    "share": "分享",
+    "shareTitle": "分享這條紙帶",
+    "shareDesc": "旋律與短題字直接壓縮編進網址片段（#s=…），不上傳任何伺服器。",
+    "copyLink": "複製連結",
+    "copied": "已複製連結",
+    "copyFailed": "請選取上方網址手動複製",
+    "nativeShare": "系統分享",
+    "previewGift": "預覽接收端畫面",
+    "editStrip": "編輯／自己編",
+    "cleared": "已清空紙帶",
+    "restored": "已復原紙帶",
+    "mute": "靜音",
+    "unmute": "開啟聲音",
+    "tempoLabel": "轉動速度",
+    "tempoSlow": "慢板",
+    "tempoCalm": "舒緩",
+    "tempoBrisk": "輕快",
+    "soundNote": "手機若沒有聲音，請確認已關閉靜音模式並調高音量。",
+    "helpHow": "使用方式",
+    "helpPlayBody": "順時針畫圓滑動**黃銅手搖把**，就能照自己的速度帶動紙帶前進；也可按住**長按轉動**（電腦可按**空白鍵**）勻速撥響。",
+    "helpComposeBody": "輕點紙帶格點即可**打孔或取消**。內建五首安靜模板，也能切換 **8、12 或 16 拍**並寫上一句短題字。",
+    "helpShareBody": "點按**分享**會將旋律與題字壓縮編進網址片段。對方打開即進入安靜的接收端畫面，**無須登入、零上傳**。",
+    "helpPrefs": "偏好設定",
+    "helpPrivacy": "聲音與隱私",
+    "helpAudioBody": "清脆黃銅音梳聲響全由本機 Web Audio 即時合成，**不在背景播放無聲音訊防休眠**。",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "otherAppsAria": "查看 TaiOne 的其他應用程式（另開新分頁）",
+    "errorBanner": "發生未預期的錯誤。",
+    "reloadBtn": "重設並重新載入",
+    "stripAria": "打孔紙帶音樂盒",
+    "stepLabel": "拍",
+    "openLinkHint": "開啟朋友分享的連結不會覆寫你的本機草稿，直到你開始編輯為止。",
+    "doneTurn": "已播到結尾，再轉一次重聽",
+    "invalidLink": "連結不完整，已載入預設紙帶。",
+    "punchHint": "點選格點打孔編曲"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "title": "手摇纸带音乐盒",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清空",
+    "clearConfirm": "再点一次清空",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "presetGoodnight": "晚安",
+    "presetRain": "微雨",
+    "presetWalk": "散步",
+    "presetLight": "晨光",
+    "presetWindow": "窗边",
+    "presetGoodnightNote": "晚安，今天也辛苦了。",
+    "presetRainNote": "窗边下着微雨。",
+    "presetWalkNote": "一起散步吧。",
+    "presetLightNote": "早安，晨光进来了。",
+    "presetWindowNote": "留一小段旋律给你。",
+    "beatsLabel": "拍数",
+    "notePlaceholder": "留一句短题字（选填）",
+    "noteAria": "题字",
+    "noteEmpty": "给你的旋律",
+    "crankLabel": "手摇把",
+    "crankHint": "画圆滑动或长按匀速转动",
+    "holdToTurn": "长按转动",
+    "autoTurn": "自动转动",
+    "stopTurn": "停止",
+    "rewind": "回到开头",
+    "undo": "撤销",
+    "share": "分享",
+    "shareTitle": "分享这条纸带",
+    "shareDesc": "旋律与短题字直接压缩进链接片段（#s=…），不上传任何服务器。",
+    "copyLink": "复制链接",
+    "copied": "已复制链接",
+    "copyFailed": "请选中上方链接手动复制",
+    "nativeShare": "系统分享",
+    "previewGift": "预览接收端画面",
+    "editStrip": "编辑／自己编",
+    "cleared": "已清空纸带",
+    "restored": "已恢复纸带",
+    "mute": "静音",
+    "unmute": "开启声音",
+    "tempoLabel": "转动速度",
+    "tempoSlow": "慢板",
+    "tempoCalm": "舒缓",
+    "tempoBrisk": "轻快",
+    "soundNote": "手机若没有声音，请确认已关闭静音模式。",
+    "helpHow": "使用方式",
+    "helpPlayBody": "顺时针画圆滑动**黄铜手摇把**，即可按自己的速度带动纸带；也可按住**长按转动**（桌面端按**空格键**）匀速播放。",
+    "helpComposeBody": "轻点纸带格点即可**打孔或取消**，并可切换 **8、12 或 16 拍**与一句短题字。",
+    "helpShareBody": "点击**分享**将旋律与题字压缩进链接片段。对方打开即进入接收端画面，**零上传**。",
+    "helpPrefs": "偏好设置",
+    "helpPrivacy": "声音与隐私",
+    "helpAudioBody": "声音全由本地 Web Audio 即时合成，**不会在后台播放无声音频防休眠**。",
+    "otherApps": "查看 TaiOne 的其他应用 ↗",
+    "otherAppsAria": "查看 TaiOne 的其他应用（在新标签页打开）",
+    "errorBanner": "发生未预期的错误。",
+    "reloadBtn": "重置并重新加载",
+    "stripAria": "打孔纸带音乐盒",
+    "stepLabel": "拍",
+    "openLinkHint": "打开他人分享的链接不会覆盖你的本地草稿。",
+    "doneTurn": "已播到结尾，再转一次重听",
+    "invalidLink": "链接不完整，已载入默认纸带。",
+    "punchHint": "点选格点打孔编曲"
+  },
+  "ja": {
+    "name": "日本語",
+    "title": "手回しオルゴール",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "clearConfirm": "もう一度押して消去",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "presetGoodnight": "おやすみ",
+    "presetRain": "小雨",
+    "presetWalk": "散歩",
+    "presetLight": "朝の光",
+    "presetWindow": "窓辺",
+    "presetGoodnightNote": "おやすみ、今日もありがとう。",
+    "presetRainNote": "窓に落ちる静かな雨。",
+    "presetWalkNote": "夕暮れの散歩道。",
+    "presetLightNote": "朝の光が入ってきました。",
+    "presetWindowNote": "小さな旋律をあなたへ。",
+    "beatsLabel": "拍数",
+    "notePlaceholder": "短いひとこと（任意）",
+    "noteAria": "添え書き",
+    "noteEmpty": "あなたへの旋律",
+    "crankLabel": "ハンドル",
+    "crankHint": "円を描くか長押しで回す",
+    "holdToTurn": "長押しで回す",
+    "autoTurn": "自動再生",
+    "stopTurn": "停止",
+    "rewind": "先頭へ",
+    "undo": "戻す",
+    "share": "共有",
+    "shareTitle": "この紙テープを共有",
+    "shareDesc": "旋律とひとことは URL ハッシュ（#s=…）に圧縮されます。サーバーへは送信されません。",
+    "copyLink": "リンクをコピー",
+    "copied": "コピーしました",
+    "copyFailed": "上のリンクを選択してコピーしてください",
+    "nativeShare": "システム共有",
+    "previewGift": "受け取り画面を確認",
+    "editStrip": "編集／自分で作る",
+    "cleared": "消去しました",
+    "restored": "元に戻しました",
+    "mute": "ミュート",
+    "unmute": "音をオン",
+    "tempoLabel": "回転の速さ",
+    "tempoSlow": "ゆっくり",
+    "tempoCalm": "ふつう",
+    "tempoBrisk": "軽やか",
+    "soundNote": "音が出ない場合はマナーモードを解除してください。",
+    "helpHow": "使い方",
+    "helpPlayBody": "**真鍮のハンドル**を円を描くように回すと紙テープが進みます。**長押しで回す**（または**スペースキー**）で一定の速さになります。",
+    "helpComposeBody": "紙テープの点をタップして**穴をあける・消す**ことができます。**8・12・16拍**と短いメッセージを添えられます。",
+    "helpShareBody": "**共有**で旋律とメッセージを URL に圧縮します。**アップロードなし**でそのまま再生画面が開きます。",
+    "helpPrefs": "設定",
+    "helpPrivacy": "音とプライバシー",
+    "helpAudioBody": "音色はローカルの Web Audio で生成します。**無音のバックグラウンド再生は行いません**。",
+    "otherApps": "TaiOne のほかのアプリ ↗",
+    "otherAppsAria": "TaiOne のほかのアプリ（新しいタブで開きます）",
+    "errorBanner": "予期しないエラーが発生しました。",
+    "reloadBtn": "リセットして再読み込み",
+    "stripAria": "パンチ紙テープ式オルゴール",
+    "stepLabel": "拍",
+    "openLinkHint": "共有リンクを開いても自分の下書きは上書きされません。",
+    "doneTurn": "最後まで鳴りました。もう一度回せます",
+    "invalidLink": "リンクが不完全だったため既定の紙テープを開きました。",
+    "punchHint": "点をタップして作曲"
+  },
+  "ko": {
+    "name": "한국어",
+    "title": "종이 오르골",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "비우기",
+    "clearConfirm": "한 번 더 눌러 비우기",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "presetGoodnight": "잘 자요",
+    "presetRain": "가랑비",
+    "presetWalk": "산책",
+    "presetLight": "첫 빛",
+    "presetWindow": "창가",
+    "presetGoodnightNote": "편안한 밤 되세요.",
+    "presetRainNote": "창가에 내리는 잔잔한 비.",
+    "presetWalkNote": "함께 걸어요.",
+    "presetLightNote": "아침 빛이 들어왔어요.",
+    "presetWindowNote": "작은 멜로디를 전해요.",
+    "beatsLabel": "박자",
+    "notePlaceholder": "짧은 메모 (선택)",
+    "noteAria": "메모",
+    "noteEmpty": "당신을 위한 멜로디",
+    "crankLabel": "손잡이",
+    "crankHint": "원을 그리듯 돌리거나 길게 누르세요",
+    "holdToTurn": "길게 눌러 돌리기",
+    "autoTurn": "자동 회전",
+    "stopTurn": "멈춤",
+    "rewind": "처음으로",
+    "undo": "실행 취소",
+    "share": "공유",
+    "shareTitle": "이 종이 띠 공유",
+    "shareDesc": "멜로디와 짧은 메모는 링크 해시(#s=…)에 압축되며 서버로 업로드되지 않습니다.",
+    "copyLink": "링크 복사",
+    "copied": "링크 복사됨",
+    "copyFailed": "위 링크를 직접 선택해 복사하세요",
+    "nativeShare": "시스템 공유",
+    "previewGift": "받는 사람 화면 보기",
+    "editStrip": "편집 / 직접 만들기",
+    "cleared": "비웠습니다",
+    "restored": "복원했습니다",
+    "mute": "음소거",
+    "unmute": "소리 켜기",
+    "tempoLabel": "회전 속도",
+    "tempoSlow": "느리게",
+    "tempoCalm": "차분하게",
+    "tempoBrisk": "경쾌하게",
+    "soundNote": "소리가 안 나면 무음 모드를 해제해 주세요.",
+    "helpHow": "연주 방법",
+    "helpPlayBody": "**황동 손잡이**를 둥글게 돌리면 종이 띠가 이동합니다. **길게 눌러 돌리기**(또는 **스페이스바**)로 일정하게 재생됩니다.",
+    "helpComposeBody": "칸을 눌러 **구멍을 뚫거나 지울** 수 있으며 **8, 12, 16박자**와 메모를 고를 수 있습니다.",
+    "helpShareBody": "**공유**를 누르면 멜로디가 링크 해시에 압축됩니다. **업로드 없음**.",
+    "helpPrefs": "환경설정",
+    "helpPrivacy": "소리 및 개인정보",
+    "helpAudioBody": "오르골 소리는 로컬 Web Audio로 생성되며 **백그라운드 무음 오디오를 사용하지 않습니다**.",
+    "otherApps": "TaiOne의 다른 앱 보기 ↗",
+    "otherAppsAria": "TaiOne의 다른 앱 보기 (새 탭에서 열림)",
+    "errorBanner": "예기치 않은 오류가 발생했습니다.",
+    "reloadBtn": "초기화 및 새로고침",
+    "stripAria": "펀칭 종이 오르골",
+    "stepLabel": "박",
+    "openLinkHint": "공유 링크를 열어도 내 초안은 덮어쓰지 않습니다.",
+    "doneTurn": "끝까지 들었어요. 다시 돌려 재생하세요",
+    "invalidLink": "링크가 완전하지 않아 기본 띠를 열었습니다.",
+    "punchHint": "칸을 눌러 멜로디 작성"
+  },
+  "es": {
+    "name": "Español",
+    "title": "Caja musical",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "clearConfirm": "Pulsa de nuevo para borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "presetGoodnight": "Buenas noches",
+    "presetRain": "Lluvia fina",
+    "presetWalk": "Paseo",
+    "presetLight": "Primera luz",
+    "presetWindow": "Ventana",
+    "presetGoodnightNote": "Descansa bien esta noche.",
+    "presetRainNote": "Lluvia suave en el cristal.",
+    "presetWalkNote": "Un paseo tranquilo.",
+    "presetLightNote": "La primera luz del día.",
+    "presetWindowNote": "Una pequeña melodía para ti.",
+    "beatsLabel": "Tiempos",
+    "notePlaceholder": "Nota breve (opcional)",
+    "noteAria": "Dedicatoria",
+    "noteEmpty": "Para ti",
+    "crankLabel": "Manivela",
+    "crankHint": "Gira en círculo o mantén pulsado",
+    "holdToTurn": "Mantén para girar",
+    "autoTurn": "Auto",
+    "stopTurn": "Parar",
+    "rewind": "Inicio",
+    "undo": "Deshacer",
+    "share": "Compartir",
+    "shareTitle": "Compartir esta tira",
+    "shareDesc": "La melodía y la nota se comprimen en el fragmento del enlace (#s=…). Nada se sube.",
+    "copyLink": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "copyFailed": "Selecciona el enlace para copiarlo",
+    "nativeShare": "Compartir del sistema",
+    "previewGift": "Ver vista receptor",
+    "editStrip": "Editar / crear",
+    "cleared": "Tira borrada",
+    "restored": "Tira restaurada",
+    "mute": "Silenciar",
+    "unmute": "Sonido",
+    "tempoLabel": "Ritmo",
+    "tempoSlow": "Lento",
+    "tempoCalm": "Calmo",
+    "tempoBrisk": "Ágil",
+    "soundNote": "En el móvil, desactiva el modo silencio para escuchar.",
+    "helpHow": "Cómo tocar",
+    "helpPlayBody": "Gira la **manivela de latón** en círculo o mantén **Mantén para girar** (**Espacio** en ordenador).",
+    "helpComposeBody": "Toca la tira para **perforar o quitar notas**. Elige **8, 12 o 16 tiempos** y añade una nota corta.",
+    "helpShareBody": "Pulsa **Compartir** para guardar la melodía en el enlace sin **subir nada**.",
+    "helpPrefs": "Preferencias",
+    "helpPrivacy": "Audio y privacidad",
+    "helpAudioBody": "Los tonos se sintetizan localmente con Web Audio. **Sin audio silencioso en segundo plano**.",
+    "otherApps": "Más apps de TaiOne ↗",
+    "otherAppsAria": "Más apps de TaiOne (se abre en una pestaña nueva)",
+    "errorBanner": "Ocurrió un error inesperado.",
+    "reloadBtn": "Restablecer",
+    "stripAria": "Tira perforada de caja musical",
+    "stepLabel": "Tiempo",
+    "openLinkHint": "Abrir un enlace compartido no sobrescribe tu borrador local.",
+    "doneTurn": "Fin de la tira — gira otra vez",
+    "invalidLink": "Enlace incompleto; se cargó la melodía inicial.",
+    "punchHint": "Toca puntos para perforar"
+  },
+  "pt": {
+    "name": "Português",
+    "title": "Caixa de música",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "clearConfirm": "Toque novamente para limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "presetGoodnight": "Boa noite",
+    "presetRain": "Chuva leve",
+    "presetWalk": "Passeio",
+    "presetLight": "Alvorada",
+    "presetWindow": "Janela",
+    "presetGoodnightNote": "Durma bem esta noite.",
+    "presetRainNote": "Chuva mansa na janela.",
+    "presetWalkNote": "Um passeio calmo.",
+    "presetLightNote": "A luz da manhã chegou.",
+    "presetWindowNote": "Uma pequena melodia para você.",
+    "beatsLabel": "Tempos",
+    "notePlaceholder": "Bilhete curto (opcional)",
+    "noteAria": "Dedicatória",
+    "noteEmpty": "Para você",
+    "crankLabel": "Manivela",
+    "crankHint": "Gire em círculo ou segure para tocar",
+    "holdToTurn": "Segure para girar",
+    "autoTurn": "Auto",
+    "stopTurn": "Parar",
+    "rewind": "Início",
+    "undo": "Desfazer",
+    "share": "Compartilhar",
+    "shareTitle": "Compartilhar esta fita",
+    "shareDesc": "A melodia e a nota ficam compactadas no link (#s=…). Nada é enviado.",
+    "copyLink": "Copiar link",
+    "copied": "Link copiado",
+    "copyFailed": "Selecione o link acima para copiar",
+    "nativeShare": "Compartilhar do sistema",
+    "previewGift": "Ver tela de quem recebe",
+    "editStrip": "Editar / criar",
+    "cleared": "Fita limpa",
+    "restored": "Fita restaurada",
+    "mute": "Silenciar",
+    "unmute": "Som ligado",
+    "tempoLabel": "Ritmo",
+    "tempoSlow": "Lento",
+    "tempoCalm": "Calmo",
+    "tempoBrisk": "Leve",
+    "soundNote": "No celular, desative o modo silencioso para ouvir.",
+    "helpHow": "Como tocar",
+    "helpPlayBody": "Gire a **manivela** em círculo ou segure **Segure para girar** (**Espaço** no computador).",
+    "helpComposeBody": "Toque nos pontos para **perfurar ou remover notas** em **8, 12 ou 16 tempos**.",
+    "helpShareBody": "Use **Compartilhar** para compactar tudo no link, **sem uploads**.",
+    "helpPrefs": "Preferências",
+    "helpPrivacy": "Áudio e privacidade",
+    "helpAudioBody": "Sintetizado localmente com Web Audio. **Sem áudio silencioso em segundo plano**.",
+    "otherApps": "Mais apps de TaiOne ↗",
+    "otherAppsAria": "Mais apps de TaiOne (abre em nova aba)",
+    "errorBanner": "Algo inesperado aconteceu.",
+    "reloadBtn": "Redefinir",
+    "stripAria": "Fita perfurada da caixa de música",
+    "stepLabel": "Tempo",
+    "openLinkHint": "Abrir um link compartilhado não apaga seu rascunho local.",
+    "doneTurn": "Fim da fita — gire novamente",
+    "invalidLink": "Link incompleto; carregando fita padrão.",
+    "punchHint": "Toque para perfurar notas"
+  },
+  "fr": {
+    "name": "Français",
+    "title": "Boîte à musique",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "clearConfirm": "Touchez encore pour effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "presetGoodnight": "Bonne nuit",
+    "presetRain": "Pluie fine",
+    "presetWalk": "Promenade",
+    "presetLight": "Aube",
+    "presetWindow": "Fenêtre",
+    "presetGoodnightNote": "Bonne nuit, reposez-vous.",
+    "presetRainNote": "Pluie douce sur la vitre.",
+    "presetWalkNote": "Une promenade tranquille.",
+    "presetLightNote": "La première lumière du jour.",
+    "presetWindowNote": "Une petite mélodie pour vous.",
+    "beatsLabel": "Temps",
+    "notePlaceholder": "Petit mot (facultatif)",
+    "noteAria": "Dédicace",
+    "noteEmpty": "Pour vous",
+    "crankLabel": "Manivelle",
+    "crankHint": "Tournez en cercle ou maintenez",
+    "holdToTurn": "Maintenir pour tourner",
+    "autoTurn": "Auto",
+    "stopTurn": "Arrêter",
+    "rewind": "Début",
+    "undo": "Annuler",
+    "share": "Partager",
+    "shareTitle": "Partager cette bande",
+    "shareDesc": "La mélodie et le mot sont compressés dans le lien (#s=…). Aucun envoi.",
+    "copyLink": "Copier le lien",
+    "copied": "Lien copié",
+    "copyFailed": "Sélectionnez le lien pour le copier",
+    "nativeShare": "Partage système",
+    "previewGift": "Vue destinataire",
+    "editStrip": "Éditer / composer",
+    "cleared": "Bande effacée",
+    "restored": "Bande restaurée",
+    "mute": "Muet",
+    "unmute": "Son actif",
+    "tempoLabel": "Cadence",
+    "tempoSlow": "Lente",
+    "tempoCalm": "Calme",
+    "tempoBrisk": "Vive",
+    "soundNote": "Sur mobile, désactivez le mode silencieux.",
+    "helpHow": "Mode d’emploi",
+    "helpPlayBody": "Tournez la **manivelle en laiton** ou maintenez **Maintenir pour tourner** (**Espace** au clavier).",
+    "helpComposeBody": "Touchez la bande pour **perforer ou effacer une note** (**8, 12 ou 16 temps**).",
+    "helpShareBody": "Appuyez sur **Partager** pour compresser la mélodie dans l’URL, **sans serveur**.",
+    "helpPrefs": "Préférences",
+    "helpPrivacy": "Audio et confidentialité",
+    "helpAudioBody": "Synthétisé localement avec Web Audio. **Aucun son silencieux en arrière-plan**.",
+    "otherApps": "Autres apps de TaiOne ↗",
+    "otherAppsAria": "Autres apps de TaiOne (nouvel onglet)",
+    "errorBanner": "Une erreur inattendue s’est produite.",
+    "reloadBtn": "Réinitialiser",
+    "stripAria": "Bande perforée de boîte à musique",
+    "stepLabel": "Temps",
+    "openLinkHint": "Un lien partagé n’écrase pas votre brouillon local.",
+    "doneTurn": "Fin — tournez encore pour réécouter",
+    "invalidLink": "Lien incomplet ; bande par défaut chargée.",
+    "punchHint": "Touchez les points pour composer"
+  },
+  "de": {
+    "name": "Deutsch",
+    "title": "Spieluhr",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "clearConfirm": "Nochmal tippen zum Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "presetGoodnight": "Gute Nacht",
+    "presetRain": "Leichter Regen",
+    "presetWalk": "Spaziergang",
+    "presetLight": "Morgenlicht",
+    "presetWindow": "Am Fenster",
+    "presetGoodnightNote": "Gute Nacht, ruh dich aus.",
+    "presetRainNote": "Leiser Regen am Fenster.",
+    "presetWalkNote": "Ein ruhiger Spaziergang.",
+    "presetLightNote": "Erstes Licht im Zimmer.",
+    "presetWindowNote": "Eine kleine Melodie für dich.",
+    "beatsLabel": "Takte",
+    "notePlaceholder": "Kurze Notiz (optional)",
+    "noteAria": "Widmung",
+    "noteEmpty": "Für dich",
+    "crankLabel": "Handkurbel",
+    "crankHint": "Im Kreis ziehen oder gedrückt halten",
+    "holdToTurn": "Halten zum Drehen",
+    "autoTurn": "Auto",
+    "stopTurn": "Stopp",
+    "rewind": "Anfang",
+    "undo": "Rückgängig",
+    "share": "Teilen",
+    "shareTitle": "Streifen teilen",
+    "shareDesc": "Melodie und Notiz werden im Link (#s=…) komprimiert. Nichts wird hochgeladen.",
+    "copyLink": "Link kopieren",
+    "copied": "Link kopiert",
+    "copyFailed": "Link oben markieren und kopieren",
+    "nativeShare": "Systemteilen",
+    "previewGift": "Empfängeransicht",
+    "editStrip": "Bearbeiten",
+    "cleared": "Streifen geleert",
+    "restored": "Wiederhergestellt",
+    "mute": "Stumm",
+    "unmute": "Ton an",
+    "tempoLabel": "Tempo",
+    "tempoSlow": "Langsam",
+    "tempoCalm": "Ruhig",
+    "tempoBrisk": "Leicht",
+    "soundNote": "Auf Mobilgeräten bitte Lautlos-Modus ausschalten.",
+    "helpHow": "Bedienung",
+    "helpPlayBody": "Ziehe die **Messingkurbel** im Kreis oder halte **Halten zum Drehen** (**Leertaste** am PC).",
+    "helpComposeBody": "Tippe auf Punkte zum **Stanzen oder Entfernen** (**8, 12 oder 16 Takte**).",
+    "helpShareBody": "**Teilen** packt die Melodie direkt in den Link, **ohne Upload**.",
+    "helpPrefs": "Einstellungen",
+    "helpPrivacy": "Ton & Datenschutz",
+    "helpAudioBody": "Lokal mit Web Audio erzeugt. **Kein stiller Hintergrundton**.",
+    "otherApps": "Weitere Apps von TaiOne ↗",
+    "otherAppsAria": "Weitere Apps von TaiOne (neuer Tab)",
+    "errorBanner": "Ein unerwarteter Fehler ist aufgetreten.",
+    "reloadBtn": "Zurücksetzen",
+    "stripAria": "Lochstreifen der Spieluhr",
+    "stepLabel": "Takt",
+    "openLinkHint": "Geteilte Links überschreiben deinen Entwurf nicht.",
+    "doneTurn": "Ende — erneut drehen",
+    "invalidLink": "Link unvollständig; Standardstreifen geladen.",
+    "punchHint": "Punkte antippen"
+  },
+  "it": {
+    "name": "Italiano",
+    "title": "Carillon",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "clearConfirm": "Tocca ancora per cancellare",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "presetGoodnight": "Buonanotte",
+    "presetRain": "Pioggia lieve",
+    "presetWalk": "Passeggiata",
+    "presetLight": "Prima luce",
+    "presetWindow": "Finestra",
+    "presetGoodnightNote": "Buonanotte, riposa bene.",
+    "presetRainNote": "Pioggia leggera sul vetro.",
+    "presetWalkNote": "Una passeggiata tranquilla.",
+    "presetLightNote": "La luce del mattino.",
+    "presetWindowNote": "Una piccola melodia per te.",
+    "beatsLabel": "Battiti",
+    "notePlaceholder": "Breve dedica (opzionale)",
+    "noteAria": "Dedica",
+    "noteEmpty": "Per te",
+    "crankLabel": "Manovella",
+    "crankHint": "Gira in cerchio o tieni premuto",
+    "holdToTurn": "Tieni per girare",
+    "autoTurn": "Auto",
+    "stopTurn": "Stop",
+    "rewind": "Inizio",
+    "undo": "Annulla",
+    "share": "Condividi",
+    "shareTitle": "Condividi la striscia",
+    "shareDesc": "Melodia e nota sono compresse nel link (#s=…). Nessun caricamento.",
+    "copyLink": "Copia link",
+    "copied": "Link copiato",
+    "copyFailed": "Seleziona il link per copiarlo",
+    "nativeShare": "Condivisione sistema",
+    "previewGift": "Vista destinatario",
+    "editStrip": "Modifica / crea",
+    "cleared": "Striscia svuotata",
+    "restored": "Striscia ripristinata",
+    "mute": "Muto",
+    "unmute": "Audio attivo",
+    "tempoLabel": "Ritmo",
+    "tempoSlow": "Lento",
+    "tempoCalm": "Calmo",
+    "tempoBrisk": "Brioso",
+    "soundNote": "Sul telefono disattiva il silenzioso.",
+    "helpHow": "Come si suona",
+    "helpPlayBody": "Gira la **manovella** in cerchio o tieni **Tieni per girare** (**Spazio** su PC).",
+    "helpComposeBody": "Tocca la striscia per **forare o togliere note** (**8, 12 o 16 battiti**).",
+    "helpShareBody": "**Condividi** comprime tutto nel link **senza upload**.",
+    "helpPrefs": "Preferenze",
+    "helpPrivacy": "Audio e privacy",
+    "helpAudioBody": "Sintesi locale Web Audio. **Nessun audio silenzioso in background**.",
+    "otherApps": "Altre app di TaiOne ↗",
+    "otherAppsAria": "Altre app di TaiOne (nuova scheda)",
+    "errorBanner": "Errore imprevisto.",
+    "reloadBtn": "Ripristina",
+    "stripAria": "Striscia perforata del carillon",
+    "stepLabel": "Battito",
+    "openLinkHint": "Un link condiviso non sovrascrive la tua bozza locale.",
+    "doneTurn": "Fine — gira ancora per riascoltare",
+    "invalidLink": "Link incompleto; caricata striscia predefinita.",
+    "punchHint": "Tocca i punti per comporre"
+  },
+  "ru": {
+    "name": "Русский",
+    "title": "Шарманка",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "clearConfirm": "Нажмите ещё раз",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "presetGoodnight": "Спокойной ночи",
+    "presetRain": "Лёгкий дождь",
+    "presetWalk": "Прогулка",
+    "presetLight": "Рассвет",
+    "presetWindow": "У окна",
+    "presetGoodnightNote": "Доброй ночи, отдыхай.",
+    "presetRainNote": "Тихий дождь за окном.",
+    "presetWalkNote": "Спокойная прогулка.",
+    "presetLightNote": "Первый утренний свет.",
+    "presetWindowNote": "Небольшая мелодия для тебя.",
+    "beatsLabel": "Доли",
+    "notePlaceholder": "Короткая подпись",
+    "noteAria": "Подпись",
+    "noteEmpty": "Для тебя",
+    "crankLabel": "Ручка",
+    "crankHint": "Вращайте по кругу или удерживайте",
+    "holdToTurn": "Держать для вращения",
+    "autoTurn": "Авто",
+    "stopTurn": "Стоп",
+    "rewind": "В начало",
+    "undo": "Отменить",
+    "share": "Поделиться",
+    "shareTitle": "Поделиться лентой",
+    "shareDesc": "Мелодия и подпись сжаты в ссылке (#s=…). Ничего не загружается.",
+    "copyLink": "Копировать ссылку",
+    "copied": "Скопировано",
+    "copyFailed": "Выделите ссылку выше",
+    "nativeShare": "Поделиться",
+    "previewGift": "Вид получателя",
+    "editStrip": "Изменить / создать",
+    "cleared": "Лента очищена",
+    "restored": "Восстановлено",
+    "mute": "Без звука",
+    "unmute": "Звук вкл.",
+    "tempoLabel": "Темп",
+    "tempoSlow": "Медленно",
+    "tempoCalm": "Спокойно",
+    "tempoBrisk": "Бодро",
+    "soundNote": "Отключите беззвучный режим на телефоне.",
+    "helpHow": "Как играть",
+    "helpPlayBody": "Вращайте **ручку** по кругу или держите **Держать для вращения** (**Пробел** на ПК).",
+    "helpComposeBody": "Нажимайте точки, чтобы **пробивать или убирать ноты** (**8, 12 или 16 долей**).",
+    "helpShareBody": "**Поделиться** сжимает мелодию в ссылку **без загрузки**.",
+    "helpPrefs": "Настройки",
+    "helpPrivacy": "Звук и приватность",
+    "helpAudioBody": "Синтезируется локально. **Без тихого фонового звука**.",
+    "otherApps": "Другие приложения TaiOne ↗",
+    "otherAppsAria": "Другие приложения TaiOne (новая вкладка)",
+    "errorBanner": "Произошла непредвиденная ошибка.",
+    "reloadBtn": "Сбросить",
+    "stripAria": "Перфолента музыкальной шкатулки",
+    "stepLabel": "Доля",
+    "openLinkHint": "Общая ссылка не перезаписывает ваш черновик.",
+    "doneTurn": "Конец — поверните ещё раз",
+    "invalidLink": "Ссылка неполная; загружен шаблон.",
+    "punchHint": "Нажмите на точки"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "title": "Müzik kutusu",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Temizle",
+    "clearConfirm": "Temizlemek için tekrar dokun",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "presetGoodnight": "İyi geceler",
+    "presetRain": "Hafif yağmur",
+    "presetWalk": "Yürüyüş",
+    "presetLight": "İlk ışık",
+    "presetWindow": "Pencere",
+    "presetGoodnightNote": "İyi geceler, güzel dinlen.",
+    "presetRainNote": "Camda hafif yağmur.",
+    "presetWalkNote": "Sakin bir yürüyüş.",
+    "presetLightNote": "Sabahın ilk ışığı.",
+    "presetWindowNote": "Sana küçük bir melodi.",
+    "beatsLabel": "Vuruş",
+    "notePlaceholder": "Kısa not (isteğe bağlı)",
+    "noteAria": "Not",
+    "noteEmpty": "Senin için",
+    "crankLabel": "Çevirme kolu",
+    "crankHint": "Daire çizin veya basılı tutun",
+    "holdToTurn": "Basılı tut",
+    "autoTurn": "Oto",
+    "stopTurn": "Durdur",
+    "rewind": "Başa sar",
+    "undo": "Geri al",
+    "share": "Paylaş",
+    "shareTitle": "Şeridi paylaş",
+    "shareDesc": "Melodi ve not bağlantıya (#s=…) sıkıştırılır. Hiçbir şey yüklenmez.",
+    "copyLink": "Bağlantıyı kopyala",
+    "copied": "Kopyalandı",
+    "copyFailed": "Yukarıdaki bağlantıyı kopyalayın",
+    "nativeShare": "Sistem paylaşımı",
+    "previewGift": "Alıcı görünümü",
+    "editStrip": "Düzenle",
+    "cleared": "Şerit temizlendi",
+    "restored": "Geri yüklendi",
+    "mute": "Sessiz",
+    "unmute": "Sesi aç",
+    "tempoLabel": "Hız",
+    "tempoSlow": "Yavaş",
+    "tempoCalm": "Sakin",
+    "tempoBrisk": "Canlı",
+    "soundNote": "Telefonda sessiz modu kapatın.",
+    "helpHow": "Nasıl çalınır",
+    "helpPlayBody": "**Pirinç kolu** çevirin veya **Basılı tut** (**Boşluk**) kullanın.",
+    "helpComposeBody": "Noktalara dokunarak **delik açın** (**8, 12 veya 16 vuruş**).",
+    "helpShareBody": "**Paylaş** her şeyi bağlantıya sıkıştırır, **yükleme yok**.",
+    "helpPrefs": "Tercihler",
+    "helpPrivacy": "Ses ve gizlilik",
+    "helpAudioBody": "Yerel Web Audio ile üretilir. **Arka planda sessiz ses yok**.",
+    "otherApps": "TaiOne’ın diğer uygulamaları ↗",
+    "otherAppsAria": "TaiOne’ın diğer uygulamaları (yeni sekme)",
+    "errorBanner": "Beklenmeyen bir hata oluştu.",
+    "reloadBtn": "Sıfırla",
+    "stripAria": "Delikli müzik şeridi",
+    "stepLabel": "Vuruş",
+    "openLinkHint": "Paylaşılan bağlantılar taslağınızı silmez.",
+    "doneTurn": "Bitti — tekrar çevirin",
+    "invalidLink": "Eksik bağlantı; varsayılan şerit açıldı.",
+    "punchHint": "Delmek için dokunun"
+  },
+  "ar": {
+    "name": "العربية",
+    "title": "صندوق موسيقى",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "clearConfirm": "انقر مجددًا للمسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "presetGoodnight": "تصبح على خير",
+    "presetRain": "مطر خفيف",
+    "presetWalk": "نزهة",
+    "presetLight": "ضوء الفجر",
+    "presetWindow": "عند النافذة",
+    "presetGoodnightNote": "ليلة هادئة.",
+    "presetRainNote": "مطر لطيف على الزجاج.",
+    "presetWalkNote": "نزهة هادئة.",
+    "presetLightNote": "أول نور للصباح.",
+    "presetWindowNote": "لحن صغير لك.",
+    "beatsLabel": "النبضات",
+    "notePlaceholder": "ملاحظة قصيرة (اختياري)",
+    "noteAria": "إهداء",
+    "noteEmpty": "لك",
+    "crankLabel": "المقبض",
+    "crankHint": "حرّك بدائرة أو اضغط مطوّلًا",
+    "holdToTurn": "اضغط للتدوير",
+    "autoTurn": "تلقائي",
+    "stopTurn": "إيقاف",
+    "rewind": "البداية",
+    "undo": "تراجع",
+    "share": "مشاركة",
+    "shareTitle": "مشاركة الشريط",
+    "shareDesc": "يُضغط اللحن والملاحظة داخل الرابط (#s=…). لا يُرفع شيء.",
+    "copyLink": "نسخ الرابط",
+    "copied": "تم النسخ",
+    "copyFailed": "حدّد الرابط أعلاه لنسخه",
+    "nativeShare": "مشاركة النظام",
+    "previewGift": "معاينة المستلم",
+    "editStrip": "تحرير",
+    "cleared": "تم مسح الشريط",
+    "restored": "تمت الاستعادة",
+    "mute": "كتم",
+    "unmute": "الصوت",
+    "tempoLabel": "السرعة",
+    "tempoSlow": "بطيء",
+    "tempoCalm": "هادئ",
+    "tempoBrisk": "خفيف",
+    "soundNote": "أوقف الوضع الصامت في هاتفك.",
+    "helpHow": "طريقة العزف",
+    "helpPlayBody": "أدِر **المقبض** دائريًا أو استمر بالضغط على **اضغط للتدوير** (**مسافة**).",
+    "helpComposeBody": "انقر على النقاط لـ **ثقب النغمات** (**8 أو 12 أو 16 نبضة**).",
+    "helpShareBody": "انقر **مشاركة** لضغط اللحن في الرابط **دون أي رفع**.",
+    "helpPrefs": "التفضيلات",
+    "helpPrivacy": "الصوت والخصوصية",
+    "helpAudioBody": "يُصنّع الصوت محليًا. **بلا صوت صامت في الخلفية**.",
+    "otherApps": "تطبيقات TaiOne الأخرى ↗",
+    "otherAppsAria": "تطبيقات TaiOne الأخرى (علامة تبويب جديدة)",
+    "errorBanner": "حدث خطأ غير متوقع.",
+    "reloadBtn": "إعادة التعيين",
+    "stripAria": "شريط صندوق الموسيقى المثقب",
+    "stepLabel": "نبضة",
+    "openLinkHint": "فتح رابط مشارك لا يحذف مسودتك المحلية.",
+    "doneTurn": "النهاية — أدِر مجددًا",
+    "invalidLink": "رابط غير مكتمل؛ فُتح الشريط الافتراضي.",
+    "punchHint": "انقر لثقب النغمات"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "title": "म्यूज़िक बॉक्स",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "साफ़ करें",
+    "clearConfirm": "फिर से दबाएँ",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "presetGoodnight": "शुभ रात्रि",
+    "presetRain": "हल्की बारिश",
+    "presetWalk": "सैर",
+    "presetLight": "पहली किरण",
+    "presetWindow": "खिड़की",
+    "presetGoodnightNote": "शुभ रात्रि, आराम करें।",
+    "presetRainNote": "खिड़की पर हल्की बारिश।",
+    "presetWalkNote": "एक शांत शाम की सैर।",
+    "presetLightNote": "सुबह की पहली रोशनी।",
+    "presetWindowNote": "आपके लिए एक छोटी धुन।",
+    "beatsLabel": "ताल",
+    "notePlaceholder": "छोटा संदेश (वैकल्पिक)",
+    "noteAria": "संदेश",
+    "noteEmpty": "आपके लिए",
+    "crankLabel": "हैंडल",
+    "crankHint": "गोल घुमाएँ या दबाए रखें",
+    "holdToTurn": "घुमाने के लिए दबाएँ",
+    "autoTurn": "ऑटो",
+    "stopTurn": "रोकें",
+    "rewind": "शुरुआत",
+    "undo": "वापस लें",
+    "share": "शेयर करें",
+    "shareTitle": "यह पट्टी शेयर करें",
+    "shareDesc": "धुन और संदेश लिंक (#s=…) में संकुचित हैं। कुछ अपलोड नहीं होता।",
+    "copyLink": "लिंक कॉपी करें",
+    "copied": "कॉपी हो गया",
+    "copyFailed": "ऊपर दिया लिंक चुनकर कॉपी करें",
+    "nativeShare": "सिस्टम शेयर",
+    "previewGift": "प्राप्तकर्ता दृश्य",
+    "editStrip": "संपादित करें",
+    "cleared": "पट्टी साफ़ की गई",
+    "restored": "पुनर्स्थापित",
+    "mute": "म्यूट",
+    "unmute": "ध्वनि चालू",
+    "tempoLabel": "गति",
+    "tempoSlow": "धीमा",
+    "tempoCalm": "शांत",
+    "tempoBrisk": "तेज़",
+    "soundNote": "फ़ोन में साइलेंट मोड बंद करें।",
+    "helpHow": "कैसे बजाएँ",
+    "helpPlayBody": "**पीतल के हैंडल** को गोल घुमाएँ या **घुमाने के लिए दबाएँ** (**स्पेस**) रखें।",
+    "helpComposeBody": "बिंदुओं पर टैप कर **सुर जोड़ें या हटाएँ** (**8, 12 या 16 ताल**)।",
+    "helpShareBody": "**शेयर करें** धुन को लिंक में रखता है, **बिना अपलोड**।",
+    "helpPrefs": "प्राथमिकताएँ",
+    "helpPrivacy": "ध्वनि और गोपनीयता",
+    "helpAudioBody": "स्थानीय Web Audio से बनता है। **बैकग्राउंड में कोई मौन ऑडियो नहीं**।",
+    "otherApps": "TaiOne के अन्य ऐप ↗",
+    "otherAppsAria": "TaiOne के अन्य ऐप (नया टैब)",
+    "errorBanner": "अप्रत्याशित त्रुटि हुई।",
+    "reloadBtn": "रीसेट करें",
+    "stripAria": "छिद्रित म्यूज़िक बॉक्स पट्टी",
+    "stepLabel": "ताल",
+    "openLinkHint": "साझा लिंक आपका ड्राफ्ट नहीं मिटाता।",
+    "doneTurn": "समाप्त — फिर से घुमाएँ",
+    "invalidLink": "अधूरा लिंक; डिफ़ॉल्ट पट्टी खुली।",
+    "punchHint": "धुन बनाने के लिए टैप करें"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "title": "মিউজিক বক্স",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "clearConfirm": "আবার চাপুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "presetGoodnight": "শুভ রাত্রি",
+    "presetRain": "হালকা বৃষ্টি",
+    "presetWalk": "হাঁটা",
+    "presetLight": "প্রথম আলো",
+    "presetWindow": "জানালা",
+    "presetGoodnightNote": "শুভ রাত্রি, বিশ্রাম নিন।",
+    "presetRainNote": "জানালায় হালকা বৃষ্টি।",
+    "presetWalkNote": "শান্ত বিকেলের হাঁটা।",
+    "presetLightNote": "সকালের প্রথম আলো।",
+    "presetWindowNote": "আপনার জন্য ছোট্ট সুর।",
+    "beatsLabel": "তাল",
+    "notePlaceholder": "ছোট নোট (ঐচ্ছিক)",
+    "noteAria": "নোট",
+    "noteEmpty": "আপনার জন্য",
+    "crankLabel": "হ্যান্ডেল",
+    "crankHint": "গোল ঘোরান বা চেপে ধরুন",
+    "holdToTurn": "ঘোরাতে চেপে ধরুন",
+    "autoTurn": "অটো",
+    "stopTurn": "থামান",
+    "rewind": "শুরু",
+    "undo": "ফেরত",
+    "share": "শেয়ার",
+    "shareTitle": "এই ফিতা শেয়ার করুন",
+    "shareDesc": "সুর ও নোট লিংকে (#s=…) সংকুচিত থাকে। কিছু আপলোড হয় না।",
+    "copyLink": "লিংক কপি",
+    "copied": "কপি হয়েছে",
+    "copyFailed": "উপরের লিংক কপি করুন",
+    "nativeShare": "সিস্টেম শেয়ার",
+    "previewGift": "প্রাপকের দৃশ্য",
+    "editStrip": "সম্পাদনা",
+    "cleared": "মুছে ফেলা হয়েছে",
+    "restored": "পুনরুদ্ধার",
+    "mute": "নিঃশব্দ",
+    "unmute": "শব্দ চালু",
+    "tempoLabel": "গতি",
+    "tempoSlow": "ধীর",
+    "tempoCalm": "শান্ত",
+    "tempoBrisk": "চটপটে",
+    "soundNote": "ফোনের সাইলেন্ট মোড বন্ধ করুন।",
+    "helpHow": "বাজানোর নিয়ম",
+    "helpPlayBody": "**হ্যান্ডেলটি** গোল ঘোরান বা **ঘোরাতে চেপে ধরুন** (**স্পেস**)।",
+    "helpComposeBody": "বিন্দুতে ট্যাপ করে **সুর দিন বা সরান** (**৮, ১২ বা ১৬ তাল**)।",
+    "helpShareBody": "**শেয়ার** লিংকেই সুর রাখে, **কোনো আপলোড নেই**।",
+    "helpPrefs": "পছন্দ",
+    "helpPrivacy": "শব্দ ও গোপনীয়তা",
+    "helpAudioBody": "লোকাল Web Audio দিয়ে তৈরি। **ব্যাকগ্রাউন্ডে কোনো নীরব অডিও নেই**।",
+    "otherApps": "TaiOne-এর অন্যান্য অ্যাপ ↗",
+    "otherAppsAria": "TaiOne-এর অন্যান্য অ্যাপ (নতুন ট্যাব)",
+    "errorBanner": "অপ্রত্যাশিত ত্রুটি হয়েছে।",
+    "reloadBtn": "রিসেট করুন",
+    "stripAria": "ছিদ্রযুক্ত মিউজিক বক্স ফিতা",
+    "stepLabel": "তাল",
+    "openLinkHint": "শেয়ার করা লিংক আপনার খসড়া মুছবে না।",
+    "doneTurn": "শেষ — আবার ঘোরান",
+    "invalidLink": "লিংক অসম্পূর্ণ; ডিফল্ট ফিতা খোলা হয়েছে।",
+    "punchHint": "বিন্দুতে ট্যাপ করুন"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "title": "Kotak musik",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "clearConfirm": "Ketuk lagi untuk hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "presetGoodnight": "Selamat malam",
+    "presetRain": "Hujan rintik",
+    "presetWalk": "Jalan sore",
+    "presetLight": "Cahaya pagi",
+    "presetWindow": "Di jendela",
+    "presetGoodnightNote": "Selamat malam, istirahatlah.",
+    "presetRainNote": "Hujan lembut di jendela.",
+    "presetWalkNote": "Jalan santai sore ini.",
+    "presetLightNote": "Cahaya pertama pagi.",
+    "presetWindowNote": "Melodi kecil untukmu.",
+    "beatsLabel": "Ketukan",
+    "notePlaceholder": "Pesan singkat (opsional)",
+    "noteAria": "Catatan",
+    "noteEmpty": "Untukmu",
+    "crankLabel": "Engkol",
+    "crankHint": "Putar melingkar atau tahan",
+    "holdToTurn": "Tahan untuk putar",
+    "autoTurn": "Oto",
+    "stopTurn": "Berhenti",
+    "rewind": "Awal",
+    "undo": "Batal",
+    "share": "Bagikan",
+    "shareTitle": "Bagikan pita ini",
+    "shareDesc": "Melodi dan pesan dikompresi di tautan (#s=…). Tidak ada unggahan.",
+    "copyLink": "Salin tautan",
+    "copied": "Tautan disalin",
+    "copyFailed": "Pilih tautan di atas untuk menyalin",
+    "nativeShare": "Bagikan sistem",
+    "previewGift": "Tampilan penerima",
+    "editStrip": "Ubah / buat",
+    "cleared": "Pita dibersihkan",
+    "restored": "Dipulihkan",
+    "mute": "Bisukan",
+    "unmute": "Suara nyala",
+    "tempoLabel": "Tempo",
+    "tempoSlow": "Lambat",
+    "tempoCalm": "Tenang",
+    "tempoBrisk": "Ringan",
+    "soundNote": "Matikan mode senyap di ponsel.",
+    "helpHow": "Cara main",
+    "helpPlayBody": "Putar **engkol kuningan** atau tahan **Tahan untuk putar** (**Spasi**).",
+    "helpComposeBody": "Ketuk titik untuk **melubangi nada** (**8, 12, atau 16 ketukan**).",
+    "helpShareBody": "**Bagikan** menyimpan melodi di tautan, **tanpa unggahan**.",
+    "helpPrefs": "Preferensi",
+    "helpPrivacy": "Audio & privasi",
+    "helpAudioBody": "Disintesis lokal lewat Web Audio. **Tanpa audio hening di latar**.",
+    "otherApps": "Aplikasi lain TaiOne ↗",
+    "otherAppsAria": "Aplikasi lain TaiOne (tab baru)",
+    "errorBanner": "Terjadi kesalahan.",
+    "reloadBtn": "Atur ulang",
+    "stripAria": "Pita kertas kotak musik",
+    "stepLabel": "Ketukan",
+    "openLinkHint": "Tautan bersama tidak menimpa draf lokal.",
+    "doneTurn": "Selesai — putar lagi",
+    "invalidLink": "Tautan tidak lengkap; membuka pita bawaan.",
+    "punchHint": "Ketuk titik untuk menyusun"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "title": "Hộp nhạc",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "clearConfirm": "Chạm lần nữa để xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "presetGoodnight": "Ngủ ngon",
+    "presetRain": "Mưa nhẹ",
+    "presetWalk": "Đi dạo",
+    "presetLight": "Ban mai",
+    "presetWindow": "Bên cửa",
+    "presetGoodnightNote": "Ngủ ngon nhé.",
+    "presetRainNote": "Mưa nhẹ bên cửa sổ.",
+    "presetWalkNote": "Đi dạo một chút.",
+    "presetLightNote": "Ánh sáng đầu ngày.",
+    "presetWindowNote": "Một giai điệu nhỏ gửi bạn.",
+    "beatsLabel": "Phách",
+    "notePlaceholder": "Lời nhắn ngắn (tùy chọn)",
+    "noteAria": "Lời nhắn",
+    "noteEmpty": "Gửi bạn",
+    "crankLabel": "Tay quay",
+    "crankHint": "Xoay tròn hoặc nhấn giữ",
+    "holdToTurn": "Giữ để quay",
+    "autoTurn": "Tự động",
+    "stopTurn": "Dừng",
+    "rewind": "Đầu bài",
+    "undo": "Hoàn tác",
+    "share": "Chia sẻ",
+    "shareTitle": "Chia sẻ dải nhạc",
+    "shareDesc": "Giai điệu và lời nhắn được nén trong liên kết (#s=…). Không tải lên máy chủ.",
+    "copyLink": "Sao chép liên kết",
+    "copied": "Đã sao chép",
+    "copyFailed": "Chọn liên kết phía trên để sao chép",
+    "nativeShare": "Chia sẻ hệ thống",
+    "previewGift": "Xem như người nhận",
+    "editStrip": "Sửa / tự tạo",
+    "cleared": "Đã xóa",
+    "restored": "Đã khôi phục",
+    "mute": "Tắt tiếng",
+    "unmute": "Bật tiếng",
+    "tempoLabel": "Nhịp độ",
+    "tempoSlow": "Chậm",
+    "tempoCalm": "Vừa",
+    "tempoBrisk": "Nhẹ nhàng",
+    "soundNote": "Tắt chế độ im lặng trên điện thoại.",
+    "helpHow": "Cách chơi",
+    "helpPlayBody": "Xoay **tay quay đồng** hoặc giữ **Giữ để quay** (**Phím cách**).",
+    "helpComposeBody": "Chạm chấm để **đục lỗ nốt** (**8, 12 hoặc 16 phách**).",
+    "helpShareBody": "**Chia sẻ** nén giai điệu vào liên kết, **không tải lên**.",
+    "helpPrefs": "Tùy chọn",
+    "helpPrivacy": "Âm thanh & riêng tư",
+    "helpAudioBody": "Tổng hợp cục bộ bằng Web Audio. **Không phát âm thanh im lặng chạy nền**.",
+    "otherApps": "Ứng dụng khác của TaiOne ↗",
+    "otherAppsAria": "Ứng dụng khác của TaiOne (tab mới)",
+    "errorBanner": "Đã xảy ra lỗi.",
+    "reloadBtn": "Đặt lại",
+    "stripAria": "Dải giấy hộp nhạc đục lỗ",
+    "stepLabel": "Phách",
+    "openLinkHint": "Liên kết chia sẻ không ghi đè bản nháp của bạn.",
+    "doneTurn": "Hết dải — quay lại để nghe",
+    "invalidLink": "Liên kết thiếu; đã mở dải mặc định.",
+    "punchHint": "Chạm chấm để soạn"
+  },
+  "th": {
+    "name": "ไทย",
+    "title": "กล่องดนตรี",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "clearConfirm": "แตะอีกครั้งเพื่อล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "presetGoodnight": "ราตรีสวัสดิ์",
+    "presetRain": "ฝนพรำ",
+    "presetWalk": "เดินเล่น",
+    "presetLight": "แสงแรก",
+    "presetWindow": "ริมหน้าต่าง",
+    "presetGoodnightNote": "ฝันดีนะ พักผ่อนเยอะ ๆ",
+    "presetRainNote": "ฝนพรำเบา ๆ ที่หน้าต่าง",
+    "presetWalkNote": "เดินเล่นเงียบ ๆ",
+    "presetLightNote": "แสงแรกของเช้าวันใหม่",
+    "presetWindowNote": "ทำนองเล็ก ๆ สำหรับคุณ",
+    "beatsLabel": "จังหวะ",
+    "notePlaceholder": "ข้อความสั้น (ไม่บังคับ)",
+    "noteAria": "ข้อความ",
+    "noteEmpty": "สำหรับคุณ",
+    "crankLabel": "มือหมุน",
+    "crankHint": "ลากเป็นวงกลมหรือกดค้าง",
+    "holdToTurn": "กดค้างเพื่อหมุน",
+    "autoTurn": "อัตโนมัติ",
+    "stopTurn": "หยุด",
+    "rewind": "ย้อนกลับ",
+    "undo": "เลิกทำ",
+    "share": "แชร์",
+    "shareTitle": "แชร์แถบเพลงนี้",
+    "shareDesc": "ทำนองและข้อความถูกบีบอัดในลิงก์ (#s=…) โดยไม่อัปโหลด",
+    "copyLink": "คัดลอกลิงก์",
+    "copied": "คัดลอกแล้ว",
+    "copyFailed": "เลือกลิงก์ด้านบนเพื่อคัดลอก",
+    "nativeShare": "แชร์ระบบ",
+    "previewGift": "ดูมุมมองผู้รับ",
+    "editStrip": "แก้ไข / แต่งเอง",
+    "cleared": "ล้างแล้ว",
+    "restored": "กู้คืนแล้ว",
+    "mute": "ปิดเสียง",
+    "unmute": "เปิดเสียง",
+    "tempoLabel": "ความเร็ว",
+    "tempoSlow": "ช้า",
+    "tempoCalm": "สบาย",
+    "tempoBrisk": "เร็วขึ้น",
+    "soundNote": "ปิดโหมดเงียบในโทรศัพท์หากไม่ได้ยินเสียง",
+    "helpHow": "วิธีเล่น",
+    "helpPlayBody": "หมุน**มือหมุนทองเหลือง**เป็นวงกลม หรือกดค้าง **กดค้างเพื่อหมุน** (**Space**)",
+    "helpComposeBody": "แตะจุดเพื่อ **เจาะหรือลบรูโน้ต** (**8, 12 หรือ 16 จังหวะ**)",
+    "helpShareBody": "**แชร์** บีบอัดเพลงไว้ในลิงก์ **ไม่อัปโหลด**",
+    "helpPrefs": "การตั้งค่า",
+    "helpPrivacy": "เสียงและความเป็นส่วนตัว",
+    "helpAudioBody": "สังเคราะห์ด้วย Web Audio บนเครื่อง **ไม่มีเสียงเงียบเบื้องหลัง**",
+    "otherApps": "แอปอื่นของ TaiOne ↗",
+    "otherAppsAria": "แอปอื่นของ TaiOne (แท็บใหม่)",
+    "errorBanner": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
+    "reloadBtn": "รีเซ็ต",
+    "stripAria": "แถบกระดาษเจาะรูกล่องดนตรี",
+    "stepLabel": "จังหวะ",
+    "openLinkHint": "ลิงก์ที่แชร์จะไม่ทับฉบับร่างของคุณ",
+    "doneTurn": "จบแล้ว — หมุนอีกครั้งเพื่อฟังซ้ำ",
+    "invalidLink": "ลิงก์ไม่สมบูรณ์ เปิดแถบเริ่มต้นแล้ว",
+    "punchHint": "แตะจุดเพื่อแต่งเพลง"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Music Strip core data, built-in quiet melodies, and compact URL hash codec.
+// Zero network calls, zero external dependencies, safe for browser and offline.html.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.MusicStripCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  // Ordered high (top row) -> low (bottom row) like a music box strip / piano roll.
+  const PITCHES = Object.freeze([
+    { name: 'G5', freq: 783.99 },
+    { name: 'F5', freq: 698.46 },
+    { name: 'E5', freq: 659.25 },
+    { name: 'D5', freq: 587.33 },
+    { name: 'C5', freq: 523.25 },
+    { name: 'B4', freq: 493.88 },
+    { name: 'A4', freq: 440.00 },
+    { name: 'G4', freq: 392.00 },
+    { name: 'F4', freq: 349.23 },
+    { name: 'E4', freq: 329.63 },
+    { name: 'D4', freq: 293.66 },
+    { name: 'C4', freq: 261.63 }
+  ]);
+
+  const PITCH_COUNT = PITCHES.length; // 12
+  const BEAT_OPTIONS = Object.freeze([8, 12, 16]);
+  // Slow (~0.88s/beat -> ~14s for 16 beats), Calm (~0.68s -> ~11s), Brisk (~0.50s -> ~8s).
+  const TEMPOS = Object.freeze([
+    { key: 'tempoSlow', stepMs: 880 },
+    { key: 'tempoCalm', stepMs: 680 },
+    { key: 'tempoBrisk', stepMs: 500 }
+  ]);
+  const MAX_NOTE_CHARS = 60;
+  const MAX_NOTE_BYTES = 240;
+
+  const PITCH_INDEX = Object.create(null);
+  for (let i = 0; i < PITCHES.length; i++) PITCH_INDEX[PITCHES[i].name] = i;
+
+  function createEmptyGrid(beats) {
+    const n = BEAT_OPTIONS.includes(beats) ? beats : 16;
+    const grid = [];
+    for (let c = 0; c < n; c++) grid.push(0);
+    return grid;
+  }
+
+  function compilePattern(steps) {
+    return steps.map(chord => {
+      let mask = 0;
+      for (const note of chord) {
+        const idx = PITCH_INDEX[note];
+        if (typeof idx === 'number') mask |= (1 << idx);
+      }
+      return mask;
+    });
+  }
+
+  // Five original serene compositions tailored for a brass music box comb.
+  const PRESETS = Object.freeze([
+    {
+      id: 'goodnight',
+      labelKey: 'presetGoodnight',
+      noteKey: 'presetGoodnightNote',
+      beats: 16,
+      tempoIndex: 0,
+      grid: Object.freeze(compilePattern([
+        ['C4', 'E5'],
+        ['G4'],
+        ['C5'],
+        ['G4', 'D5'],
+        ['A4', 'C5'],
+        ['E4'],
+        ['G4', 'E5'],
+        [],
+        ['F4', 'A4'],
+        ['C5'],
+        ['F4', 'D5'],
+        ['E5'],
+        ['G4', 'B4'],
+        ['D5'],
+        ['C4', 'G4', 'C5'],
+        []
+      ]))
+    },
+    {
+      id: 'rain',
+      labelKey: 'presetRain',
+      noteKey: 'presetRainNote',
+      beats: 16,
+      tempoIndex: 1,
+      grid: Object.freeze(compilePattern([
+        ['G4', 'E5'],
+        ['C5'],
+        ['F4', 'D5'],
+        ['B4'],
+        ['E4', 'C5'],
+        ['G4'],
+        ['F4', 'A4'],
+        ['E5'],
+        ['G5'],
+        ['C4', 'E5'],
+        ['G4', 'D5'],
+        ['C5'],
+        ['G4', 'B4'],
+        ['A4'],
+        ['G4', 'C5'],
+        ['C4', 'E4']
+      ]))
+    },
+    {
+      id: 'walk',
+      labelKey: 'presetWalk',
+      noteKey: 'presetWalkNote',
+      beats: 12,
+      tempoIndex: 1,
+      grid: Object.freeze(compilePattern([
+        ['C4', 'E5'],
+        ['G4'],
+        ['C5'],
+        ['D4', 'F5'],
+        ['A4'],
+        ['D5'],
+        ['E4', 'G5'],
+        ['B4'],
+        ['E5'],
+        ['F4', 'C5'],
+        ['G4', 'D5'],
+        ['C4', 'G4', 'E5']
+      ]))
+    },
+    {
+      id: 'light',
+      labelKey: 'presetLight',
+      noteKey: 'presetLightNote',
+      beats: 16,
+      tempoIndex: 0,
+      grid: Object.freeze(compilePattern([
+        ['C4'],
+        ['G4'],
+        ['D5'],
+        [],
+        ['E4'],
+        ['B4'],
+        ['E5'],
+        [],
+        ['F4', 'C5'],
+        ['G4'],
+        ['A4', 'E5'],
+        ['G5'],
+        ['A4', 'F5'],
+        ['G4', 'E5'],
+        ['B4', 'D5'],
+        ['C4', 'G4', 'C5']
+      ]))
+    },
+    {
+      id: 'window',
+      labelKey: 'presetWindow',
+      noteKey: 'presetWindowNote',
+      beats: 8,
+      tempoIndex: 0,
+      grid: Object.freeze(compilePattern([
+        ['G4', 'E5'],
+        ['C5'],
+        ['A4', 'F5'],
+        ['E5'],
+        ['F4', 'D5'],
+        ['B4'],
+        ['G4', 'D5'],
+        ['C4', 'G4', 'C5']
+      ]))
+    }
+  ]);
+
+  function findPreset(id) {
+    return PRESETS.find(p => p.id === id) || null;
+  }
+
+  function cloneGrid(grid, beats) {
+    const target = BEAT_OPTIONS.includes(beats) ? beats : (Array.isArray(grid) && BEAT_OPTIONS.includes(grid.length) ? grid.length : 16);
+    const out = [];
+    for (let c = 0; c < target; c++) {
+      const val = Array.isArray(grid) ? (Number(grid[c]) | 0) : 0;
+      out.push(val & ((1 << PITCH_COUNT) - 1));
+    }
+    return out;
+  }
+
+  function countPunches(grid) {
+    let total = 0;
+    for (let c = 0; c < grid.length; c++) {
+      let m = grid[c] & ((1 << PITCH_COUNT) - 1);
+      while (m) {
+        total += m & 1;
+        m >>= 1;
+      }
+    }
+    return total;
+  }
+
+  function clampNote(text) {
+    if (typeof text !== 'string') return '';
+    // Normalize line breaks to single spaces, trim control chars.
+    const clean = text.replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
+    const chars = Array.from(clean);
+    if (chars.length <= MAX_NOTE_CHARS) return clean;
+    return chars.slice(0, MAX_NOTE_CHARS).join('').trim();
+  }
+
+  function utf8Encode(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+    const escaped = unescape(encodeURIComponent(str));
+    const out = new Uint8Array(escaped.length);
+    for (let i = 0; i < escaped.length; i++) out[i] = escaped.charCodeAt(i);
+    return out;
+  }
+
+  function utf8Decode(bytes) {
+    if (typeof TextDecoder !== 'undefined') {
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        return '';
+      }
+    }
+    try {
+      let s = '';
+      for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+      return decodeURIComponent(escape(s));
+    } catch {
+      return '';
+    }
+  }
+
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+  function base64UrlEncode(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      out += B64[b0 >> 2];
+      out += B64[((b0 & 3) << 4) | (b1 >> 4)];
+      if (i + 1 < bytes.length) out += B64[((b1 & 15) << 2) | (b2 >> 6)];
+      if (i + 2 < bytes.length) out += B64[b2 & 63];
+    }
+    return out;
+  }
+
+  function base64UrlDecode(str) {
+    if (typeof str !== 'string' || !str || !/^[A-Za-z0-9\-_]+$/.test(str)) return null;
+    if (str.length % 4 === 1) return null;
+    const len = Math.floor((str.length * 3) / 4);
+    const out = new Uint8Array(len);
+    let p = 0;
+    for (let i = 0; i < str.length; i += 4) {
+      const c0 = B64.indexOf(str[i]);
+      const c1 = B64.indexOf(str[i + 1]);
+      const c2 = i + 2 < str.length ? B64.indexOf(str[i + 2]) : 0;
+      const c3 = i + 3 < str.length ? B64.indexOf(str[i + 3]) : 0;
+      if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) return null;
+      out[p++] = (c0 << 2) | (c1 >> 4);
+      if (i + 2 < str.length) out[p++] = ((c1 & 15) << 4) | (c2 >> 2);
+      if (i + 3 < str.length) out[p++] = ((c2 & 3) << 6) | c3;
+    }
+    return out;
+  }
+
+  // Binary format v1:
+  //   Byte 0: (version=1 << 4) | (beatsCode << 2) | tempoIndex
+  //     beatsCode: 0 -> 8, 1 -> 12, 2 -> 16
+  //     tempoIndex: 0 -> slow, 1 -> calm, 2 -> brisk
+  //   Bytes 1..gridBytes: column-major packed 12-bit masks (12, 18, or 24 bytes)
+  //   Bytes remaining: optional UTF-8 dedication text (<= 240 bytes)
+  function encodeStrip(state) {
+    const beats = BEAT_OPTIONS.includes(state?.beats) ? state.beats : 16;
+    const beatsCode = BEAT_OPTIONS.indexOf(beats);
+    const tempoIndex = Number.isInteger(state?.tempoIndex) && state.tempoIndex >= 0 && state.tempoIndex < TEMPOS.length
+      ? state.tempoIndex : 0;
+    const grid = cloneGrid(state?.grid, beats);
+    const gridBytes = Math.ceil((beats * PITCH_COUNT) / 8);
+    const noteClean = clampNote(state?.note || '');
+    let noteBytes = noteClean ? utf8Encode(noteClean) : new Uint8Array(0);
+    if (noteBytes.length > MAX_NOTE_BYTES) {
+      noteBytes = noteBytes.slice(0, MAX_NOTE_BYTES);
+    }
+
+    const total = 1 + gridBytes + noteBytes.length;
+    const buf = new Uint8Array(total);
+    buf[0] = (1 << 4) | (beatsCode << 2) | tempoIndex;
+
+    let bitPos = 0;
+    for (let c = 0; c < beats; c++) {
+      const mask = grid[c];
+      for (let r = 0; r < PITCH_COUNT; r++) {
+        if ((mask >> r) & 1) {
+          const byteIdx = 1 + (bitPos >> 3);
+          const bitOffset = 7 - (bitPos & 7);
+          buf[byteIdx] |= (1 << bitOffset);
+        }
+        bitPos++;
+      }
+    }
+    if (noteBytes.length) buf.set(noteBytes, 1 + gridBytes);
+    return base64UrlEncode(buf);
+  }
+
+  function decodeStrip(token) {
+    const bytes = base64UrlDecode(token);
+    if (!bytes || bytes.length < 13) return null;
+    const header = bytes[0];
+    const version = (header >> 4) & 0x0f;
+    const beatsCode = (header >> 2) & 0x03;
+    const tempoIndex = header & 0x03;
+    if (version !== 1 || beatsCode >= BEAT_OPTIONS.length || tempoIndex >= TEMPOS.length) return null;
+    const beats = BEAT_OPTIONS[beatsCode];
+    const gridBytes = Math.ceil((beats * PITCH_COUNT) / 8);
+    if (bytes.length < 1 + gridBytes || bytes.length > 1 + gridBytes + MAX_NOTE_BYTES) return null;
+
+    const grid = [];
+    let bitPos = 0;
+    for (let c = 0; c < beats; c++) {
+      let mask = 0;
+      for (let r = 0; r < PITCH_COUNT; r++) {
+        const byteIdx = 1 + (bitPos >> 3);
+        const bitOffset = 7 - (bitPos & 7);
+        if ((bytes[byteIdx] >> bitOffset) & 1) mask |= (1 << r);
+        bitPos++;
+      }
+      grid.push(mask);
+    }
+
+    let note = '';
+    if (bytes.length > 1 + gridBytes) {
+      const rawNote = utf8Decode(bytes.slice(1 + gridBytes));
+      note = clampNote(rawNote);
+    }
+    return { beats, tempoIndex, grid, note };
+  }
+
+  function parseHash(hashStr) {
+    const raw = typeof hashStr === 'string' ? hashStr.replace(/^#/, '') : '';
+    if (!raw) return null;
+    let params;
+    try {
+      params = new URLSearchParams(raw);
+    } catch {
+      return null;
+    }
+    const stripToken = params.get('s');
+    if (stripToken) {
+      const decoded = decodeStrip(stripToken);
+      if (decoded) return { type: 'strip', data: decoded };
+      return null;
+    }
+    const presetId = params.get('preset');
+    if (presetId) {
+      const preset = findPreset(presetId);
+      if (preset) return { type: 'preset', preset };
+    }
+    return null;
+  }
+
+  return {
+    PITCHES,
+    PITCH_COUNT,
+    BEAT_OPTIONS,
+    TEMPOS,
+    MAX_NOTE_CHARS,
+    PRESETS,
+    findPreset,
+    createEmptyGrid,
+    cloneGrid,
+    countPunches,
+    clampNote,
+    encodeStrip,
+    decodeStrip,
+    parseHash
+  };
+});
+</script>
+<script>
+'use strict';
+
+// Procedural WebAudio brass music-box comb synthesizer with gentle wooden box resonance.
+// Strictly user-gesture initialized. Zero silent audio keep-alive; suspends when hidden.
+(function (root) {
+  let ctx = null;
+  let masterGain = null;
+  let dryGain = null;
+  let wetGain = null;
+  let convolver = null;
+  let noiseBuffer = null;
+  let muted = false;
+
+  function buildWoodenBoxIR(audioCtx) {
+    const duration = 0.85;
+    const rate = audioCtx.sampleRate;
+    const length = Math.max(1, Math.floor(rate * duration));
+    const buffer = audioCtx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let lp = 0;
+      // Deterministic tiny PRNG so impulse sounds identical and warm every time.
+      let seed = ch === 0 ? 0x13579bdf : 0x2468ace1;
+      for (let i = 0; i < length; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const white = (seed / 0xffffffff) * 2 - 1;
+        const t = i / length;
+        const env = Math.pow(1 - t, 2.8) * (1 - Math.exp(-i / (rate * 0.004)));
+        lp = lp * 0.68 + white * 0.32;
+        data[i] = lp * env * 0.6;
+      }
+    }
+    return buffer;
+  }
+
+  function buildPluckNoise(audioCtx) {
+    const length = Math.max(1, Math.floor(audioCtx.sampleRate * 0.02));
+    const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let seed = 0x51a7f3c9;
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const white = (seed / 0xffffffff) * 2 - 1;
+      const env = Math.pow(1 - i / length, 3);
+      data[i] = white * env;
+    }
+    return buffer;
+  }
+
+  function ensureContext() {
+    if (muted) return null;
+    if (!ctx) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      try {
+        ctx = new Ctor();
+      } catch {
+        return null;
+      }
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -16;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.14;
+
+      const warmFilter = ctx.createBiquadFilter();
+      warmFilter.type = 'lowpass';
+      warmFilter.frequency.value = 4800;
+      warmFilter.Q.value = 0.6;
+
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.72;
+
+      dryGain = ctx.createGain();
+      dryGain.gain.value = 0.86;
+
+      wetGain = ctx.createGain();
+      wetGain.gain.value = 0.22;
+
+      convolver = ctx.createConvolver();
+      convolver.buffer = buildWoodenBoxIR(ctx);
+
+      dryGain.connect(warmFilter);
+      wetGain.connect(convolver);
+      convolver.connect(warmFilter);
+      warmFilter.connect(compressor);
+      compressor.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      noiseBuffer = buildPluckNoise(ctx);
+    }
+    if (ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch {}
+    }
+    return ctx;
+  }
+
+  function setMuted(next) {
+    muted = Boolean(next);
+    if (muted) suspendAudio();
+  }
+
+  function isMuted() {
+    return muted;
+  }
+
+  function suspendAudio() {
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      try { ctx.suspend().catch(() => {}); } catch {}
+    }
+  }
+
+  function closeAudio() {
+    if (!ctx) return;
+    const target = ctx;
+    ctx = null;
+    masterGain = null;
+    dryGain = null;
+    wetGain = null;
+    convolver = null;
+    noiseBuffer = null;
+    try { target.close().catch(() => {}); } catch {}
+  }
+
+  function playNote(freq, velocity = 0.72) {
+    if (muted || !Number.isFinite(freq) || freq <= 0) return;
+    const audio = ensureContext();
+    if (!audio || !dryGain || !wetGain) return;
+
+    const now = audio.currentTime + 0.002;
+    const vel = Math.max(0.1, Math.min(1, velocity));
+    // Lower brass tines ring longer; higher tines decay slightly crisper.
+    const registerRatio = Math.max(0.5, Math.min(1.4, 440 / freq));
+    const decay = Math.min(3.3, Math.max(1.5, 2.25 * Math.pow(registerRatio, 0.42)));
+
+    const voiceGain = audio.createGain();
+    voiceGain.gain.setValueAtTime(0.0001, now);
+    voiceGain.gain.linearRampToValueAtTime(0.24 * vel, now + 0.0025);
+    voiceGain.gain.exponentialRampToValueAtTime(0.065 * vel, now + 0.16);
+    voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+    // Subtle stereo spread based on pitch so comb tines feel physically laid out.
+    let outputNode = voiceGain;
+    if (typeof audio.createStereoPanner === 'function') {
+      const panner = audio.createStereoPanner();
+      const norm = Math.max(-1, Math.min(1, (Math.log2(freq / 440)) * 0.42));
+      panner.pan.value = norm;
+      voiceGain.connect(panner);
+      outputNode = panner;
+    }
+    outputNode.connect(dryGain);
+    outputNode.connect(wetGain);
+
+    // 1. Fundamental brass tone
+    const osc1 = audio.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc1.connect(voiceGain);
+    osc1.start(now);
+    osc1.stop(now + decay + 0.05);
+
+    // 2. Warm 2nd harmonic
+    const osc2Gain = audio.createGain();
+    osc2Gain.gain.setValueAtTime(0.0001, now);
+    osc2Gain.gain.linearRampToValueAtTime(0.16 * vel, now + 0.002);
+    osc2Gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(1.05, decay * 0.42));
+    const osc2 = audio.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(outputNode);
+    osc2.start(now);
+    osc2.stop(now + Math.min(1.1, decay * 0.45) + 0.03);
+
+    // 3. Characteristic inharmonic metal-tine shimmer (~2.76x clamped beam mode)
+    const shimmerGain = audio.createGain();
+    shimmerGain.gain.setValueAtTime(0.0001, now);
+    shimmerGain.gain.linearRampToValueAtTime(0.068 * vel, now + 0.0015);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    const osc3 = audio.createOscillator();
+    osc3.type = 'sine';
+    osc3.frequency.setValueAtTime(freq * 2.756, now);
+    osc3.connect(shimmerGain);
+    shimmerGain.connect(outputNode);
+    osc3.start(now);
+    osc3.stop(now + 0.32);
+
+    // 4. Tiny mechanical pin-pluck transient
+    if (noiseBuffer) {
+      const noiseNode = audio.createBufferSource();
+      noiseNode.buffer = noiseBuffer;
+      const bp = audio.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(4200, Math.max(1400, freq * 3.6)), now);
+      bp.Q.value = 2.4;
+      const ng = audio.createGain();
+      ng.gain.setValueAtTime(0.042 * vel, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+      noiseNode.connect(bp);
+      bp.connect(ng);
+      ng.connect(dryGain);
+      noiseNode.start(now);
+    }
+  }
+
+  function playChord(freqs) {
+    if (!Array.isArray(freqs) || !freqs.length) return;
+    // Scale gently when multiple tines ring simultaneously for natural warmth.
+    const vel = freqs.length >= 3 ? 0.56 : freqs.length === 2 ? 0.66 : 0.78;
+    for (let i = 0; i < freqs.length; i++) {
+      playNote(freqs[i], vel);
+    }
+  }
+
+  // Quiet wooden crank ratchet tick between beats.
+  function playTick() {
+    if (muted) return;
+    const audio = ensureContext();
+    if (!audio || !dryGain) return;
+    const now = audio.currentTime + 0.001;
+    const osc = audio.createOscillator();
+    const g = audio.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(860, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.016);
+    g.gain.setValueAtTime(0.018, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+    osc.connect(g);
+    g.connect(dryGain);
+    osc.start(now);
+    osc.stop(now + 0.025);
+  }
+
+  // Release audio resources automatically when tab goes hidden or closes.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspendAudio();
+  });
+  window.addEventListener('pagehide', () => {
+    closeAudio();
+  });
+
+  root.MusicStripAudio = {
+    unlock: ensureContext,
+    playNote,
+    playChord,
+    playTick,
+    setMuted,
+    isMuted,
+    suspend: suspendAudio,
+    close: closeAudio
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+(() => {
+  const APP_SLUG = 'music-strip';
+  const BETA_TAG = 'Beta';
+  const STORAGE_LANG = APP_SLUG + '.language';
+  const STORAGE_DRAFT = APP_SLUG + '.draft';
+  const STORAGE_PREFS = APP_SLUG + '.prefs';
+  const PUBLIC_BASE = 'https://peterkuo.github.io/' + APP_SLUG + '/';
+  const BEATS_PER_REV = 4; // 1 full crank turn = 4 beats
+  const RAD_PER_BEAT = (Math.PI * 2) / BEATS_PER_REV;
+  const CRANK_CIRCUMFERENCE = 2 * Math.PI * 76; // r=76 in SVG viewBox
+
+  const core = window.MusicStripCore;
+  const audio = window.MusicStripAudio;
+
+  const el = id => document.getElementById(id);
+
+  // Error recovery escape hatch
+  const errorBanner = el('errorBanner');
+  function showFatalError() {
+    if (errorBanner) errorBanner.hidden = false;
+  }
+  window.addEventListener('error', showFatalError);
+  window.addEventListener('unhandledrejection', showFatalError);
+
+  const reloadBtn = el('reloadBtn');
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', () => {
+      try { localStorage.removeItem(STORAGE_DRAFT); } catch {}
+      try { localStorage.removeItem(STORAGE_PREFS); } catch {}
+      try { localStorage.removeItem(STORAGE_LANG); } catch {}
+      stopTurning();
+      state.mode = 'compose';
+      state.presetId = defaultPreset.id;
+      state.beats = defaultPreset.beats;
+      state.tempoIndex = defaultPreset.tempoIndex;
+      state.grid = core.cloneGrid(defaultPreset.grid, defaultPreset.beats);
+      state.note = t(defaultPreset.noteKey);
+      state.dirty = false;
+      openedFromSharedLink = false;
+      undoSnapshot = null;
+      noteInput.value = state.note;
+      resetPlayhead();
+      renderStrip();
+      updateControls();
+      if (errorBanner) errorBanner.hidden = true;
+    });
+  }
+
+  // Language state
+  const languageSelect = el('language');
+  let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { langChoice ||= matchLanguage(localStorage.getItem(STORAGE_LANG)); } catch {}
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+
+  function currentLang() {
+    return langChoice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function t(key) {
+    const code = currentLang();
+    return (messages[code] && messages[code][key]) || messages.en[key] || '';
+  }
+
+  function renderBold(node, text) {
+    node.textContent = '';
+    const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        node.append(strong);
+      } else if (part) {
+        node.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  // State
+  const defaultPreset = core.PRESETS[0];
+  let state = {
+    mode: 'compose', // 'compose' | 'receive'
+    presetId: defaultPreset.id,
+    beats: defaultPreset.beats,
+    tempoIndex: defaultPreset.tempoIndex,
+    grid: core.cloneGrid(defaultPreset.grid, defaultPreset.beats),
+    note: '',
+    dirty: false
+  };
+
+  let openedFromSharedLink = false;
+  let undoSnapshot = null;
+  let clearArmedTimer = null;
+  let toastTimer = null;
+
+  // Crank / playback state
+  let playPos = 0; // float 0..beats
+  let lastTriggeredBeat = -1;
+  let lastTickBucket = -1;
+  let crankAngleRad = 0;
+  let rafId = null;
+  let lastFrameTime = 0;
+  let holdActive = false;
+  let autoActive = false;
+  let dragPointerId = null;
+  let lastDragAngle = 0;
+  let rampStart = 0;
+  let pluckTimers = new Set();
+
+  // Cached DOM references
+  const versionEl = el('version');
+  const appTitleEl = el('appTitle');
+  const muteBtn = el('muteBtn');
+  const helpBtn = el('help');
+  const helpDialog = el('helpDialog');
+  const shareDialog = el('shareDialog');
+  const presetRow = el('presetRow');
+  const noteInput = el('noteInput');
+  const listenerCard = el('listenerCard');
+  const listenerNote = el('listenerNote');
+  const listenerBeats = el('listenerBeats');
+  const stripHint = el('stripHint');
+  const beatCounter = el('beatCounter');
+  const composeViewport = el('composeViewport');
+  const stripGrid = el('stripGrid');
+  const cellsLayer = el('cellsLayer');
+  const playheadEl = el('playhead');
+  const receiveViewport = el('receiveViewport');
+  const combTeethEl = el('combTeeth');
+  const receivePaperEl = el('receivePaper');
+  const receiveHolesEl = el('receiveHoles');
+  const statusLine = el('statusLine');
+  const crankWheel = el('crankWheel');
+  const crankArm = el('crankArm');
+  const crankProgress = el('crankProgress');
+  const holdBtn = el('holdBtn');
+  const autoBtn = el('autoBtn');
+  const rewindBtn = el('rewindBtn');
+  const shareBtn = el('shareBtn');
+  const modeToggleBtn = el('modeToggleBtn');
+  const undoBtn = el('undoBtn');
+  const clearBtn = el('clearBtn');
+  const tempoSelect = el('tempoSelect');
+  const shareUrlInput = el('shareUrl');
+  const copyShareBtn = el('copyShareBtn');
+  const nativeShareBtn = el('nativeShareBtn');
+  const shareStatus = el('shareStatus');
+  const toastEl = el('toast');
+  const beatBtns = [el('beats8'), el('beats12'), el('beats16')];
+
+  versionEl.textContent = RELEASE + (BETA_TAG ? ' · ' + BETA_TAG : '');
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+    }, 1800);
+  }
+
+  function loadDraftAndPrefs() {
+    let savedPrefs = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_PREFS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.schemaVersion === 1) savedPrefs = parsed;
+      }
+    } catch {}
+    if (savedPrefs && typeof savedPrefs.muted === 'boolean') {
+      audio.setMuted(savedPrefs.muted);
+    }
+
+    try {
+      const raw = localStorage.getItem(STORAGE_DRAFT);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.schemaVersion === 1 &&
+            core.BEAT_OPTIONS.includes(parsed.beats) &&
+            Array.isArray(parsed.grid) &&
+            parsed.grid.length === parsed.beats) {
+          state.beats = parsed.beats;
+          state.tempoIndex = Number.isInteger(parsed.tempoIndex) &&
+            parsed.tempoIndex >= 0 && parsed.tempoIndex < core.TEMPOS.length
+            ? parsed.tempoIndex : 0;
+          state.grid = core.cloneGrid(parsed.grid, parsed.beats);
+          state.note = core.clampNote(parsed.note || '');
+          state.presetId = typeof parsed.presetId === 'string' && core.findPreset(parsed.presetId)
+            ? parsed.presetId : null;
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  }
+
+  function saveDraft() {
+    if (openedFromSharedLink && state.mode === 'receive') return;
+    try {
+      localStorage.setItem(STORAGE_DRAFT, JSON.stringify({
+        schemaVersion: 1,
+        presetId: state.presetId,
+        beats: state.beats,
+        tempoIndex: state.tempoIndex,
+        grid: state.grid,
+        note: state.note
+      }));
+    } catch {}
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(STORAGE_PREFS, JSON.stringify({
+        schemaVersion: 1,
+        muted: audio.isMuted()
+      }));
+    } catch {}
+  }
+
+  function applyHashIfPresent() {
+    const rawHash = location.hash;
+    if (!rawHash || rawHash === '#') return false;
+    const parsed = core.parseHash(rawHash);
+    if (!parsed) {
+      if (rawHash.includes('s=')) {
+        statusLine.textContent = t('invalidLink');
+      }
+      return false;
+    }
+    if (parsed.type === 'strip') {
+      openedFromSharedLink = true;
+      state.mode = 'receive';
+      state.presetId = null;
+      state.beats = parsed.data.beats;
+      state.tempoIndex = parsed.data.tempoIndex;
+      state.grid = core.cloneGrid(parsed.data.grid, parsed.data.beats);
+      state.note = parsed.data.note;
+      return true;
+    }
+    if (parsed.type === 'preset') {
+      const p = parsed.preset;
+      state.mode = 'compose';
+      state.presetId = p.id;
+      state.beats = p.beats;
+      state.tempoIndex = p.tempoIndex;
+      state.grid = core.cloneGrid(p.grid, p.beats);
+      state.note = t(p.noteKey);
+      return true;
+    }
+    return false;
+  }
+
+  // Geometry helpers synced to CSS variables
+  function readCssPx(name, fallback) {
+    const val = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+    return Number.isFinite(val) && val > 0 ? val : fallback;
+  }
+
+  function getCellWidth() {
+    return readCssPx('--cell-w', 42);
+  }
+
+  function getCombLineX() {
+    return window.matchMedia('(max-width: 520px)').matches ? 28 : 38;
+  }
+
+  // Build sprocket rows
+  function fillSprocketRows(container, beats, includePad) {
+    const top = container.querySelector('.sprocket-top');
+    const bottom = container.querySelector('.sprocket-bottom');
+    for (const row of [top, bottom]) {
+      row.textContent = '';
+      if (includePad) {
+        const pad = document.createElement('div');
+        pad.className = 'sprocket-pad';
+        row.append(pad);
+      }
+      for (let c = 0; c < beats; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'sprocket-hole-cell';
+        const hole = document.createElement('span');
+        hole.className = 'sprocket-hole';
+        cell.append(hole);
+        row.append(cell);
+      }
+    }
+  }
+
+  // Build preset chips
+  function buildPresetButtons() {
+    presetRow.textContent = '';
+    for (const preset of core.PRESETS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn';
+      btn.dataset.preset = preset.id;
+      btn.textContent = t(preset.labelKey);
+      btn.setAttribute('aria-pressed', String(state.presetId === preset.id));
+      btn.addEventListener('click', () => loadPreset(preset));
+      presetRow.append(btn);
+    }
+  }
+
+  function updatePresetHighlight() {
+    for (const btn of presetRow.querySelectorAll('.preset-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.preset === state.presetId));
+    }
+  }
+
+  function loadPreset(preset) {
+    stopTurning();
+    undoSnapshot = {
+      presetId: state.presetId,
+      beats: state.beats,
+      tempoIndex: state.tempoIndex,
+      grid: core.cloneGrid(state.grid, state.beats),
+      note: state.note
+    };
+    undoBtn.hidden = false;
+    state.presetId = preset.id;
+    state.beats = preset.beats;
+    state.tempoIndex = preset.tempoIndex;
+    state.grid = core.cloneGrid(preset.grid, preset.beats);
+    state.note = t(preset.noteKey);
+    state.dirty = true;
+    openedFromSharedLink = false;
+    resetPlayhead();
+    noteInput.value = state.note;
+    tempoSelect.value = String(state.tempoIndex);
+    renderStrip();
+    updateControls();
+    saveDraft();
+    disarmClear();
+    statusLine.textContent = '';
+  }
+
+  function setBeats(newBeats) {
+    if (!core.BEAT_OPTIONS.includes(newBeats) || newBeats === state.beats) return;
+    stopTurning();
+    state.beats = newBeats;
+    state.grid = core.cloneGrid(state.grid, newBeats);
+    state.presetId = null;
+    state.dirty = true;
+    openedFromSharedLink = false;
+    resetPlayhead();
+    renderStrip();
+    updateControls();
+    saveDraft();
+  }
+
+  // Render Compose grid + Receive sliding paper + brass comb teeth
+  let composeCells = []; // [col][row] -> button
+  let receiveHoleNodes = []; // [col] -> [el, ...]
+  let combTineNodes = []; // [row] -> el
+  let pitchRowNodes = []; // [row] -> el
+
+  function renderStrip() {
+    const beats = state.beats;
+    const cellW = getCellWidth();
+
+    // Compose grid
+    fillSprocketRows(stripGrid, beats, true);
+    cellsLayer.textContent = '';
+    composeCells = Array.from({ length: beats }, () => new Array(core.PITCH_COUNT));
+    pitchRowNodes = [];
+
+    for (let r = 0; r < core.PITCH_COUNT; r++) {
+      const pitch = core.PITCHES[r];
+      const row = document.createElement('div');
+      row.className = 'pitch-row' + (pitch.name.startsWith('C') ? ' tonic' : '');
+      const label = document.createElement('span');
+      label.className = 'pitch-label';
+      label.textContent = pitch.name;
+      row.append(label);
+
+      for (let c = 0; c < beats; c++) {
+        const punched = Boolean((state.grid[c] >> r) & 1);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'punch-cell' + (c > 0 && c % 4 === 0 ? ' beat-major' : '');
+        btn.setAttribute('aria-pressed', String(punched));
+        btn.setAttribute('aria-label', pitch.name + ' · ' + t('stepLabel') + ' ' + (c + 1));
+        const dot = document.createElement('span');
+        dot.className = 'punch-dot';
+        btn.append(dot);
+        btn.addEventListener('click', () => toggleCell(c, r));
+        row.append(btn);
+        composeCells[c][r] = btn;
+      }
+      cellsLayer.append(row);
+      pitchRowNodes.push(row);
+    }
+
+    // Receive comb teeth (high at top = shortest tine, low at bottom = longest tine)
+    combTeethEl.textContent = '';
+    combTineNodes = [];
+    for (let r = 0; r < core.PITCH_COUNT; r++) {
+      const tineWrap = document.createElement('div');
+      tineWrap.className = 'comb-tine';
+      const bar = document.createElement('div');
+      bar.className = 'comb-tine-bar';
+      const frac = r / (core.PITCH_COUNT - 1);
+      bar.style.width = (20 + frac * 28).toFixed(1) + 'px';
+      tineWrap.append(bar);
+      combTeethEl.append(tineWrap);
+      combTineNodes.push(tineWrap);
+    }
+
+    // Receive sliding paper strip
+    const totalPaperW = beats * cellW;
+    receivePaperEl.style.width = totalPaperW + 'px';
+    fillSprocketRows(receivePaperEl, beats, false);
+
+    receiveHolesEl.textContent = '';
+    receiveHoleNodes = Array.from({ length: beats }, () => []);
+
+    for (let c = 0; c < beats; c++) {
+      const line = document.createElement('div');
+      line.className = 'receive-beat-line';
+      line.style.left = (c * cellW) + 'px';
+      if (c > 0 && c % 4 === 0) line.style.background = '#cbc0a8';
+      receiveHolesEl.append(line);
+    }
+
+    for (let r = 0; r < core.PITCH_COUNT; r++) {
+      const row = document.createElement('div');
+      row.className = 'receive-row';
+      for (let c = 0; c < beats; c++) {
+        if ((state.grid[c] >> r) & 1) {
+          const hole = document.createElement('span');
+          hole.className = 'receive-hole';
+          hole.style.left = (c * cellW + cellW * 0.5) + 'px';
+          hole.dataset.row = String(r);
+          row.append(hole);
+          receiveHoleNodes[c].push(hole);
+        }
+      }
+      receiveHolesEl.append(row);
+    }
+
+    updatePlayVisuals();
+  }
+
+  function toggleCell(col, row) {
+    const bit = 1 << row;
+    const nextPunched = !((state.grid[col] & bit) !== 0);
+    if (nextPunched) state.grid[col] |= bit;
+    else state.grid[col] &= ~bit;
+    state.presetId = null;
+    state.dirty = true;
+    openedFromSharedLink = false;
+
+    const btn = composeCells[col]?.[row];
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(nextPunched));
+      if (nextPunched) {
+        btn.classList.add('plucked');
+        const id = setTimeout(() => {
+          btn.classList.remove('plucked');
+          pluckTimers.delete(id);
+        }, 240);
+        pluckTimers.add(id);
+      }
+    }
+
+    if (nextPunched) {
+      audio.playNote(core.PITCHES[row].freq, 0.72);
+    }
+    syncReceiveHolesOnly();
+    updatePresetHighlight();
+    saveDraft();
+    disarmClear();
+  }
+
+  function syncReceiveHolesOnly() {
+    const beats = state.beats;
+    const cellW = getCellWidth();
+    receiveHolesEl.textContent = '';
+    receiveHoleNodes = Array.from({ length: beats }, () => []);
+    for (let c = 0; c < beats; c++) {
+      const line = document.createElement('div');
+      line.className = 'receive-beat-line';
+      line.style.left = (c * cellW) + 'px';
+      if (c > 0 && c % 4 === 0) line.style.background = '#cbc0a8';
+      receiveHolesEl.append(line);
+    }
+    for (let r = 0; r < core.PITCH_COUNT; r++) {
+      const row = document.createElement('div');
+      row.className = 'receive-row';
+      for (let c = 0; c < beats; c++) {
+        if ((state.grid[c] >> r) & 1) {
+          const hole = document.createElement('span');
+          hole.className = 'receive-hole';
+          hole.style.left = (c * cellW + cellW * 0.5) + 'px';
+          hole.dataset.row = String(r);
+          row.append(hole);
+          receiveHoleNodes[c].push(hole);
+        }
+      }
+      receiveHolesEl.append(row);
+    }
+  }
+
+  function updateControls() {
+    const isReceive = state.mode === 'receive';
+    document.body.dataset.mode = state.mode;
+    listenerCard.hidden = !isReceive;
+    composeViewport.hidden = isReceive;
+    receiveViewport.hidden = !isReceive;
+    clearBtn.hidden = isReceive;
+    undoBtn.hidden = isReceive || !undoSnapshot;
+
+    const noteText = state.note.trim();
+    listenerNote.textContent = noteText || t('noteEmpty');
+    listenerBeats.textContent = String(state.beats) + ' ' + t('stepLabel');
+    stripHint.textContent = isReceive ? t('crankLabel') : t('punchHint');
+    modeToggleBtn.textContent = isReceive ? t('editStrip') : t('previewGift');
+
+    for (const btn of beatBtns) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.beats) === state.beats));
+    }
+    tempoSelect.value = String(state.tempoIndex);
+    muteBtn.setAttribute('aria-pressed', String(audio.isMuted()));
+    muteBtn.setAttribute('aria-label', audio.isMuted() ? t('unmute') : t('mute'));
+    autoBtn.setAttribute('aria-pressed', String(autoActive));
+    autoBtn.textContent = autoActive ? t('stopTurn') : t('autoTurn');
+    holdBtn.classList.toggle('turning', holdActive);
+    updatePresetHighlight();
+  }
+
+  function updateBeatCounter() {
+    const clamped = Math.min(state.beats, Math.max(1, Math.floor(playPos) + 1));
+    beatCounter.textContent = String(clamped).padStart(2, '0') + ' / ' + String(state.beats).padStart(2, '0');
+  }
+
+  function updatePlayVisuals() {
+    const cellW = getCellWidth();
+    const frac = Math.max(0, Math.min(1, playPos / state.beats));
+    // Crank rotation and progress ring
+    const deg = (crankAngleRad * 180) / Math.PI;
+    crankArm.setAttribute('transform', 'rotate(' + deg.toFixed(1) + ' 90 90)');
+    crankProgress.style.strokeDashoffset = (CRANK_CIRCUMFERENCE * (1 - frac)).toFixed(2);
+
+    // Compose gliding playhead line
+    const playheadX = Math.min(state.beats * cellW - 2, playPos * cellW + cellW * 0.5);
+    playheadEl.style.transform = 'translate3d(' + playheadX.toFixed(1) + 'px, 0, 0)';
+
+    // Receive sliding paper strip (beat c aligns at combLineX)
+    const combX = getCombLineX();
+    const paperShift = combX - (playPos * cellW + cellW * 0.5);
+    receivePaperEl.style.transform = 'translate3d(' + paperShift.toFixed(1) + 'px, 0, 0)';
+
+    // Highlight active beat column in compose mode
+    const activeCol = Math.floor(playPos);
+    for (let c = 0; c < composeCells.length; c++) {
+      const isCur = c === activeCol && playPos > 0 && playPos < state.beats;
+      for (let r = 0; r < composeCells[c].length; r++) {
+        composeCells[c][r].classList.toggle('current-col', isCur);
+      }
+    }
+
+    updateBeatCounter();
+  }
+
+  function triggerBeat(col) {
+    if (col < 0 || col >= state.beats) return;
+    const mask = state.grid[col];
+    const freqs = [];
+    for (let r = 0; r < core.PITCH_COUNT; r++) {
+      if ((mask >> r) & 1) {
+        freqs.push(core.PITCHES[r].freq);
+        const btn = composeCells[col]?.[r];
+        if (btn) {
+          btn.classList.add('plucked');
+          const id = setTimeout(() => {
+            btn.classList.remove('plucked');
+            pluckTimers.delete(id);
+          }, 300);
+          pluckTimers.add(id);
+        }
+        const rowNode = pitchRowNodes[r];
+        if (rowNode) {
+          rowNode.classList.add('active-pluck');
+          const id = setTimeout(() => {
+            rowNode.classList.remove('active-pluck');
+            pluckTimers.delete(id);
+          }, 260);
+          pluckTimers.add(id);
+        }
+        const tine = combTineNodes[r];
+        if (tine) {
+          tine.classList.add('ringing');
+          const id = setTimeout(() => {
+            tine.classList.remove('ringing');
+            pluckTimers.delete(id);
+          }, 320);
+          pluckTimers.add(id);
+        }
+      }
+    }
+    const holes = receiveHoleNodes[col] || [];
+    for (const hole of holes) {
+      hole.classList.add('ringing');
+      const id = setTimeout(() => {
+        hole.classList.remove('ringing');
+        pluckTimers.delete(id);
+      }, 320);
+      pluckTimers.add(id);
+    }
+    if (freqs.length) audio.playChord(freqs);
+
+    // Keep active column comfortably visible when composing on narrow screens
+    if (state.mode === 'compose' && composeViewport.scrollWidth > composeViewport.clientWidth + 4) {
+      const cellW = getCellWidth();
+      const targetX = col * cellW - composeViewport.clientWidth * 0.35;
+      composeViewport.scrollLeft = Math.max(0, targetX);
+    }
+  }
+
+  function advancePosition(deltaBeats, fromManualCrank) {
+    if (deltaBeats === 0) return;
+    const prev = playPos;
+    let next = prev + deltaBeats;
+    if (next < 0) next = 0;
+    if (next >= state.beats) {
+      next = state.beats;
+      playPos = next;
+      crankAngleRad += (next - prev) * RAD_PER_BEAT;
+      updatePlayVisuals();
+      if (autoActive || holdActive) {
+        stopTurning();
+      }
+      statusLine.textContent = t('doneTurn');
+      return;
+    }
+
+    playPos = next;
+    crankAngleRad += (next - prev) * RAD_PER_BEAT;
+
+    if (deltaBeats > 0) {
+      // Trigger beat 0 immediately when leaving position 0
+      const startIdx = Math.floor(prev);
+      const endIdx = Math.floor(next);
+      if (prev === 0 && lastTriggeredBeat < 0) {
+        lastTriggeredBeat = 0;
+        triggerBeat(0);
+      }
+      for (let b = Math.max(lastTriggeredBeat + 1, startIdx + 1); b <= endIdx; b++) {
+        if (b < state.beats) {
+          lastTriggeredBeat = b;
+          triggerBeat(b);
+        }
+      }
+      if (fromManualCrank) {
+        const bucket = Math.floor(next * 4);
+        if (bucket !== lastTickBucket) {
+          lastTickBucket = bucket;
+          audio.playTick();
+        }
+      }
+    } else {
+      lastTriggeredBeat = Math.floor(next);
+      lastTickBucket = Math.floor(next * 4);
+    }
+
+    if (statusLine.textContent === t('doneTurn')) statusLine.textContent = '';
+    updatePlayVisuals();
+  }
+
+  function resetPlayhead() {
+    playPos = 0;
+    lastTriggeredBeat = -1;
+    lastTickBucket = -1;
+    crankAngleRad = 0;
+    statusLine.textContent = '';
+    if (composeViewport) composeViewport.scrollLeft = 0;
+    updatePlayVisuals();
+  }
+
+  function startLoop() {
+    if (rafId !== null) return;
+    lastFrameTime = performance.now();
+    rampStart = lastFrameTime;
+    const tick = now => {
+      if (!holdActive && !autoActive) {
+        rafId = null;
+        return;
+      }
+      const dt = Math.min(80, Math.max(0, now - lastFrameTime));
+      lastFrameTime = now;
+      const stepMs = core.TEMPOS[state.tempoIndex].stepMs;
+      const ramp = Math.min(1, 0.45 + ((now - rampStart) / 140) * 0.55);
+      const deltaBeats = (dt / stepMs) * ramp;
+      advancePosition(deltaBeats, false);
+      if (holdActive || autoActive) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function stopTurning() {
+    holdActive = false;
+    autoActive = false;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    updateControls();
+  }
+
+  function beginTurning(kind) {
+    audio.unlock();
+    if (playPos >= state.beats - 0.01) {
+      resetPlayhead();
+    }
+    if (kind === 'hold') {
+      holdActive = true;
+      autoActive = false;
+    } else {
+      autoActive = true;
+      holdActive = false;
+    }
+    updateControls();
+    startLoop();
+  }
+
+  // Hand crank circular pointer dragging
+  function angleOfPointer(e) {
+    const rect = crankWheel.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    return Math.atan2(e.clientY - cy, e.clientX - cx);
+  }
+
+  crankWheel.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    stopTurning();
+    audio.unlock();
+    if (playPos >= state.beats - 0.01) resetPlayhead();
+    dragPointerId = e.pointerId;
+    lastDragAngle = angleOfPointer(e);
+    try { crankWheel.setPointerCapture(e.pointerId); } catch {}
+    e.preventDefault();
+  });
+
+  crankWheel.addEventListener('pointermove', e => {
+    if (dragPointerId !== e.pointerId) return;
+    const angle = angleOfPointer(e);
+    let delta = angle - lastDragAngle;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    lastDragAngle = angle;
+    // Clamp sudden spikes so dragging across center never leaps wildly
+    const capped = Math.max(-0.6, Math.min(0.6, delta));
+    const deltaBeats = capped / RAD_PER_BEAT;
+    if (Math.abs(deltaBeats) > 0.002) {
+      advancePosition(deltaBeats, true);
+    }
+  });
+
+  function endDrag(e) {
+    if (dragPointerId !== e.pointerId) return;
+    dragPointerId = null;
+  }
+  crankWheel.addEventListener('pointerup', endDrag);
+  crankWheel.addEventListener('pointercancel', endDrag);
+
+  // Also allow clicking crank button with Enter/Space for keyboard accessibility
+  crankWheel.addEventListener('click', e => {
+    if (e.detail === 0) {
+      if (autoActive) stopTurning();
+      else beginTurning('auto');
+    }
+  });
+
+  // Hold to turn button
+  holdBtn.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    beginTurning('hold');
+  });
+  for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) {
+    holdBtn.addEventListener(evt, () => {
+      if (holdActive) stopTurning();
+    });
+  }
+  holdBtn.addEventListener('click', e => {
+    // Keyboard activation fallback toggles gentle auto turn
+    if (e.detail === 0) {
+      if (autoActive) stopTurning();
+      else beginTurning('auto');
+    }
+  });
+
+  // Auto turn & Rewind
+  autoBtn.addEventListener('click', () => {
+    if (autoActive) stopTurning();
+    else beginTurning('auto');
+  });
+
+  rewindBtn.addEventListener('click', () => {
+    stopTurning();
+    resetPlayhead();
+  });
+
+  // Beat length toggles
+  for (const btn of beatBtns) {
+    btn.addEventListener('click', () => setBeats(Number(btn.dataset.beats)));
+  }
+
+  // Dedication note input
+  noteInput.addEventListener('input', () => {
+    state.note = core.clampNote(noteInput.value);
+    state.dirty = true;
+    openedFromSharedLink = false;
+    listenerNote.textContent = state.note.trim() || t('noteEmpty');
+    saveDraft();
+  });
+
+  // Tempo preference
+  tempoSelect.addEventListener('change', () => {
+    const idx = Number(tempoSelect.value);
+    if (Number.isInteger(idx) && idx >= 0 && idx < core.TEMPOS.length) {
+      state.tempoIndex = idx;
+      saveDraft();
+    }
+  });
+
+  // Mute toggle
+  muteBtn.addEventListener('click', () => {
+    const next = !audio.isMuted();
+    audio.setMuted(next);
+    if (next) stopTurning();
+    savePrefs();
+    updateControls();
+  });
+
+  // Mode toggle (Compose <-> Listener Preview)
+  modeToggleBtn.addEventListener('click', () => {
+    stopTurning();
+    state.mode = state.mode === 'receive' ? 'compose' : 'receive';
+    resetPlayhead();
+    updateControls();
+  });
+
+  // Clear with two-tap confirm + Undo
+  function disarmClear() {
+    if (clearArmedTimer) {
+      clearTimeout(clearArmedTimer);
+      clearArmedTimer = null;
+    }
+    clearBtn.classList.remove('armed');
+    clearBtn.textContent = t('clear');
+  }
+
+  clearBtn.addEventListener('click', () => {
+    if (!clearArmedTimer) {
+      clearBtn.classList.add('armed');
+      clearBtn.textContent = t('clearConfirm');
+      clearArmedTimer = setTimeout(disarmClear, 3500);
+      return;
+    }
+    disarmClear();
+    stopTurning();
+    undoSnapshot = {
+      presetId: state.presetId,
+      beats: state.beats,
+      tempoIndex: state.tempoIndex,
+      grid: core.cloneGrid(state.grid, state.beats),
+      note: state.note
+    };
+    state.presetId = null;
+    state.grid = core.createEmptyGrid(state.beats);
+    state.note = '';
+    state.dirty = true;
+    openedFromSharedLink = false;
+    noteInput.value = '';
+    resetPlayhead();
+    renderStrip();
+    updateControls();
+    saveDraft();
+    showToast(t('cleared'));
+  });
+
+  undoBtn.addEventListener('click', () => {
+    if (!undoSnapshot) return;
+    stopTurning();
+    state.presetId = undoSnapshot.presetId;
+    state.beats = undoSnapshot.beats;
+    state.tempoIndex = undoSnapshot.tempoIndex;
+    state.grid = core.cloneGrid(undoSnapshot.grid, undoSnapshot.beats);
+    state.note = undoSnapshot.note;
+    noteInput.value = state.note;
+    undoSnapshot = null;
+    resetPlayhead();
+    renderStrip();
+    updateControls();
+    saveDraft();
+    showToast(t('restored'));
+  });
+
+  // Share link compression
+  function buildShareUrl() {
+    const token = core.encodeStrip({
+      beats: state.beats,
+      tempoIndex: state.tempoIndex,
+      grid: state.grid,
+      note: state.note
+    });
+    const base = /^https?:$/.test(location.protocol)
+      ? location.origin + location.pathname
+      : PUBLIC_BASE;
+    return base + '#s=' + token;
+  }
+
+  shareBtn.addEventListener('click', () => {
+    const url = buildShareUrl();
+    shareUrlInput.value = url;
+    shareStatus.textContent = '';
+    nativeShareBtn.hidden = typeof navigator.share !== 'function';
+    shareDialog.showModal();
+  });
+
+  copyShareBtn.addEventListener('click', async () => {
+    const url = shareUrlInput.value;
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {}
+    if (!ok) {
+      shareUrlInput.focus();
+      shareUrlInput.select();
+      try { ok = document.execCommand('copy'); } catch {}
+    }
+    shareStatus.textContent = ok ? t('copied') : t('copyFailed');
+    if (ok) showToast(t('copied'));
+  });
+
+  nativeShareBtn.addEventListener('click', async () => {
+    if (typeof navigator.share !== 'function') return;
+    try {
+      await navigator.share({
+        title: t('title'),
+        text: state.note.trim() || t('noteEmpty'),
+        url: shareUrlInput.value
+      });
+    } catch {
+      // Cancel / AbortError is silent.
+    }
+  });
+
+  // Help dialog
+  helpBtn.addEventListener('click', () => helpDialog.showModal());
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    if (typing || helpDialog.open || shareDialog.open) return;
+
+    if (e.key === '?') {
+      e.preventDefault();
+      helpDialog.showModal();
+    } else if (e.key === ' ') {
+      if (tag === 'button') return;
+      e.preventDefault();
+      if (autoActive) stopTurning();
+      else beginTurning('auto');
+    } else if (e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      stopTurning();
+      resetPlayhead();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stopTurning();
+      audio.unlock();
+      if (playPos >= state.beats - 0.01) resetPlayhead();
+      else advancePosition(1, true);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stopTurning();
+      advancePosition(-1, false);
+    } else if (e.key === 'Escape' && (autoActive || holdActive)) {
+      stopTurning();
+    }
+  });
+
+  // Stop background loops when tab goes hidden
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopTurning();
+  });
+  window.addEventListener('pagehide', () => {
+    stopTurning();
+    for (const id of pluckTimers) clearTimeout(id);
+    pluckTimers.clear();
+  });
+  window.addEventListener('resize', () => {
+    updatePlayVisuals();
+  });
+
+  // React to live hash navigation (opening another link in the same tab)
+  window.addEventListener('hashchange', () => {
+    stopTurning();
+    if (applyHashIfPresent()) {
+      noteInput.value = state.note;
+      resetPlayhead();
+      renderStrip();
+      updateControls();
+    }
+  });
+
+  // Language translation
+  function translate() {
+    const code = currentLang();
+    const dict = messages[code];
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = dict.title;
+    appTitleEl.textContent = dict.title;
+    languageSelect.options[0].textContent = dict.auto;
+    languageSelect.value = langChoice || 'auto';
+    languageSelect.setAttribute('aria-label', dict.language);
+    helpBtn.setAttribute('aria-label', dict.help);
+    el('close').setAttribute('aria-label', dict.close);
+    el('closeShare').setAttribute('aria-label', dict.close);
+    crankWheel.setAttribute('aria-label', dict.crankLabel);
+    noteInput.placeholder = dict.notePlaceholder;
+    noteInput.setAttribute('aria-label', dict.noteAria);
+    composeViewport.setAttribute('aria-label', dict.stripAria);
+    shareUrlInput.setAttribute('aria-label', dict.shareTitle);
+
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const k = node.dataset.text;
+      if (dict[k]) node.textContent = dict[k];
+    }
+
+    renderBold(el('helpPlayBody'), dict.helpPlayBody);
+    renderBold(el('helpComposeBody'), dict.helpComposeBody);
+    renderBold(el('helpShareBody'), dict.helpShareBody);
+    renderBold(el('helpAudioBody'), dict.helpAudioBody);
+
+    const otherApps = el('otherApps');
+    if (otherApps) otherApps.setAttribute('aria-label', dict.otherAppsAria);
+
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: APP_SLUG, v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+
+    buildPresetButtons();
+    disarmClear();
+    updateControls();
+  }
+
+  languageSelect.addEventListener('change', () => {
+    langChoice = matchLanguage(languageSelect.value);
+    try {
+      if (langChoice) localStorage.setItem(STORAGE_LANG, langChoice);
+      else localStorage.removeItem(STORAGE_LANG);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+    renderStrip();
+  });
+
+  window.addEventListener('languagechange', () => {
+    if (!langChoice) {
+      translate();
+      renderStrip();
+    }
+  });
+
+  // Expose safe busy guard for manual Service Worker update reload check
+  window.isMusicStripBusy = () => holdActive || autoActive || dragPointerId !== null || state.dirty;
+
+  // Boot sequence
+  const loadedDraft = loadDraftAndPrefs();
+  if (!applyHashIfPresent() && !loadedDraft) {
+    // Load serene Goodnight default note for immediate 1-second playability
+    state.note = t(defaultPreset.noteKey);
+  }
+  noteInput.value = state.note;
+  translate();
+  renderStrip();
+})();
+</script>
+</body>
+</html>
