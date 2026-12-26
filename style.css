@@ -222,6 +222,20 @@ body[data-mode="receive"] .compose-bar {
   align-items: center;
 }
 
+.compose-params {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.tempo-select {
+  min-height: var(--tap-min);
+  min-width: 6.2rem;
+  font-size: 0.92rem;
+  padding: 0 10px;
+}
+
 #noteInput {
   flex: 1 1 14rem;
   min-width: 0;
@@ -263,8 +277,8 @@ body[data-mode="receive"] .compose-bar {
 }
 
 .seg-btn[aria-pressed="true"] {
-  background: var(--accent);
-  color: #fffef9;
+  background: var(--accent-soft);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -369,6 +383,20 @@ body[data-mode="receive"] .compose-bar {
   display: flex;
   align-items: center;
   background: #f5f1e6;
+}
+
+.strip-grid .sprocket-top {
+  height: 20px;
+}
+
+.sprocket-beat-num {
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  opacity: 0.82;
+  line-height: 1;
+  user-select: none;
 }
 
 .sprocket-top {
@@ -780,6 +808,37 @@ body[data-mode="receive"] .compose-bar {
   background: var(--brass-deep);
 }
 
+/* Single visual focus: in compose mode, Share is the sole solid accent CTA */
+body[data-mode="compose"] .btn-primary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+body[data-mode="compose"] .btn-primary:hover:not(:disabled) {
+  background: var(--surface-dim);
+}
+
+body[data-mode="compose"] .btn-primary.turning {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--brass-deep);
+  font-weight: 600;
+}
+
+/* In receive mode, Hold to turn is the sole solid accent CTA */
+body[data-mode="receive"] #shareBtn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+body[data-mode="receive"] #shareBtn:hover:not(:disabled) {
+  background: var(--surface-dim);
+}
+
 .btn-soft {
   background: var(--surface);
   color: var(--ink);
@@ -835,11 +894,12 @@ body[data-mode="receive"] .compose-bar {
   gap: 8px;
 }
 
-/* Non-shifting Toast */
+/* Non-shifting Top-Layer Toast (R098) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  inset: auto auto max(22px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%) translateY(10px);
   padding: 10px 18px;
   border-radius: 999px;
@@ -852,6 +912,10 @@ body[data-mode="receive"] .compose-bar {
   z-index: 40;
   max-width: min(92vw, 24rem);
   text-align: center;
+}
+
+.toast:popover-open {
+  display: block;
 }
 
 .toast.show {
@@ -1091,8 +1155,29 @@ pre {
     gap: 10px;
   }
 
+  .preset-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .preset-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .preset-btn {
+    flex-shrink: 0;
+  }
+
+  .compose-params {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .crank-panel {
-    flex-direction: row;
+    flex-direction: row-reverse;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
@@ -1106,8 +1191,8 @@ pre {
   }
 
   .crank-wheel {
-    width: 118px;
-    height: 118px;
+    width: 136px;
+    height: 136px;
   }
 
   .crank-hint {

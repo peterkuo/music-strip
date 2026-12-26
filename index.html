@@ -30,7 +30,7 @@
     <header class="topbar">
       <div class="brand-group">
         <strong id="appTitle">Music Strip</strong>
-        <span class="meta-line" dir="ltr"><small id="version">v001 · Beta</small><small class="author-tag"> by TaiOne</small></span>
+        <span class="meta-line" dir="ltr"><small id="version">v002 · Beta</small><small class="author-tag"> by TaiOne</small></span>
       </div>
       <div class="top-controls">
         <select id="language" aria-label="Language"></select>
@@ -50,10 +50,17 @@
       <div id="presetRow" class="preset-row" role="group" aria-label="Templates"></div>
       <div class="compose-subrow">
         <input id="noteInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" data-placeholder="notePlaceholder" placeholder="Short note for the listener (optional)" aria-label="Dedication note">
-        <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
-          <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
-          <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
-          <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+        <div class="compose-params">
+          <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
+            <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
+            <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
+            <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+          </div>
+          <select id="tempoSelect" class="tempo-select" aria-label="Winding pace">
+            <option value="0" data-text="tempoSlow">Slow</option>
+            <option value="1" data-text="tempoCalm">Calm</option>
+            <option value="2" data-text="tempoBrisk">Brisk</option>
+          </select>
         </div>
       </div>
     </section>
@@ -142,7 +149,7 @@
           </svg>
           <span data-text="share">Share</span>
         </button>
-        <button id="modeToggleBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
+        <button id="modeToggleBtn" type="button" class="btn-soft" hidden data-text="editStrip">Edit / compose</button>
       </div>
       <div class="main-actions-right">
         <button id="undoBtn" type="button" class="btn-soft" hidden data-text="undo">Undo</button>
@@ -150,7 +157,7 @@
       </div>
     </footer>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
     <div id="errorBanner" class="error-banner" hidden>
       <span data-text="errorBanner">Something unexpected happened.</span>
       <button id="reloadBtn" type="button" class="btn-soft" data-text="reloadBtn">Reset &amp; reload</button>
@@ -172,21 +179,9 @@
     </section>
 
     <section class="help-section">
-      <h3 data-text="helpPrefs">Preferences</h3>
-      <label class="pref-row" for="tempoSelect">
-        <span data-text="tempoLabel">Winding pace</span>
-        <select id="tempoSelect">
-          <option value="0" data-text="tempoSlow">Slow</option>
-          <option value="1" data-text="tempoCalm">Calm</option>
-          <option value="2" data-text="tempoBrisk">Brisk</option>
-        </select>
-      </label>
-      <p class="muted-note" data-text="soundNote"></p>
-    </section>
-
-    <section class="help-section">
       <h3 data-text="helpPrivacy">Audio &amp; privacy</h3>
       <p id="helpAudioBody"></p>
+      <p class="muted-note" data-text="soundNote"></p>
       <p class="muted-note" data-text="openLinkHint"></p>
     </section>
 
@@ -233,6 +228,7 @@
     <div class="share-actions">
       <button id="copyShareBtn" type="button" class="btn-accent" data-text="copyLink">Copy link</button>
       <button id="nativeShareBtn" type="button" class="btn-soft" hidden data-text="nativeShare">System share</button>
+      <button id="previewGiftBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
     </div>
     <p id="shareStatus" class="muted-note" role="status" aria-live="polite"></p>
   </dialog>

@@ -236,6 +236,20 @@ body[data-mode="receive"] .compose-bar {
   align-items: center;
 }
 
+.compose-params {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.tempo-select {
+  min-height: var(--tap-min);
+  min-width: 6.2rem;
+  font-size: 0.92rem;
+  padding: 0 10px;
+}
+
 #noteInput {
   flex: 1 1 14rem;
   min-width: 0;
@@ -277,8 +291,8 @@ body[data-mode="receive"] .compose-bar {
 }
 
 .seg-btn[aria-pressed="true"] {
-  background: var(--accent);
-  color: #fffef9;
+  background: var(--accent-soft);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -383,6 +397,20 @@ body[data-mode="receive"] .compose-bar {
   display: flex;
   align-items: center;
   background: #f5f1e6;
+}
+
+.strip-grid .sprocket-top {
+  height: 20px;
+}
+
+.sprocket-beat-num {
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  opacity: 0.82;
+  line-height: 1;
+  user-select: none;
 }
 
 .sprocket-top {
@@ -794,6 +822,37 @@ body[data-mode="receive"] .compose-bar {
   background: var(--brass-deep);
 }
 
+/* Single visual focus: in compose mode, Share is the sole solid accent CTA */
+body[data-mode="compose"] .btn-primary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+body[data-mode="compose"] .btn-primary:hover:not(:disabled) {
+  background: var(--surface-dim);
+}
+
+body[data-mode="compose"] .btn-primary.turning {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--brass-deep);
+  font-weight: 600;
+}
+
+/* In receive mode, Hold to turn is the sole solid accent CTA */
+body[data-mode="receive"] #shareBtn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+body[data-mode="receive"] #shareBtn:hover:not(:disabled) {
+  background: var(--surface-dim);
+}
+
 .btn-soft {
   background: var(--surface);
   color: var(--ink);
@@ -849,11 +908,12 @@ body[data-mode="receive"] .compose-bar {
   gap: 8px;
 }
 
-/* Non-shifting Toast */
+/* Non-shifting Top-Layer Toast (R098) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  inset: auto auto max(22px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%) translateY(10px);
   padding: 10px 18px;
   border-radius: 999px;
@@ -866,6 +926,10 @@ body[data-mode="receive"] .compose-bar {
   z-index: 40;
   max-width: min(92vw, 24rem);
   text-align: center;
+}
+
+.toast:popover-open {
+  display: block;
 }
 
 .toast.show {
@@ -1105,8 +1169,29 @@ pre {
     gap: 10px;
   }
 
+  .preset-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .preset-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .preset-btn {
+    flex-shrink: 0;
+  }
+
+  .compose-params {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .crank-panel {
-    flex-direction: row;
+    flex-direction: row-reverse;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
@@ -1120,8 +1205,8 @@ pre {
   }
 
   .crank-wheel {
-    width: 118px;
-    height: 118px;
+    width: 136px;
+    height: 136px;
   }
 
   .crank-hint {
@@ -1166,7 +1251,7 @@ pre {
     <header class="topbar">
       <div class="brand-group">
         <strong id="appTitle">Music Strip</strong>
-        <span class="meta-line" dir="ltr"><small id="version">v001 · Beta</small><small class="author-tag"> by TaiOne</small></span>
+        <span class="meta-line" dir="ltr"><small id="version">v002 · Beta</small><small class="author-tag"> by TaiOne</small></span>
       </div>
       <div class="top-controls">
         <select id="language" aria-label="Language"></select>
@@ -1186,10 +1271,17 @@ pre {
       <div id="presetRow" class="preset-row" role="group" aria-label="Templates"></div>
       <div class="compose-subrow">
         <input id="noteInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" data-placeholder="notePlaceholder" placeholder="Short note for the listener (optional)" aria-label="Dedication note">
-        <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
-          <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
-          <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
-          <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+        <div class="compose-params">
+          <div id="beatGroup" class="seg-group" role="group" aria-label="Beats" dir="ltr">
+            <button id="beats8" type="button" class="seg-btn" data-beats="8">8</button>
+            <button id="beats12" type="button" class="seg-btn" data-beats="12">12</button>
+            <button id="beats16" type="button" class="seg-btn" data-beats="16">16</button>
+          </div>
+          <select id="tempoSelect" class="tempo-select" aria-label="Winding pace">
+            <option value="0" data-text="tempoSlow">Slow</option>
+            <option value="1" data-text="tempoCalm">Calm</option>
+            <option value="2" data-text="tempoBrisk">Brisk</option>
+          </select>
         </div>
       </div>
     </section>
@@ -1278,7 +1370,7 @@ pre {
           </svg>
           <span data-text="share">Share</span>
         </button>
-        <button id="modeToggleBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
+        <button id="modeToggleBtn" type="button" class="btn-soft" hidden data-text="editStrip">Edit / compose</button>
       </div>
       <div class="main-actions-right">
         <button id="undoBtn" type="button" class="btn-soft" hidden data-text="undo">Undo</button>
@@ -1286,7 +1378,7 @@ pre {
       </div>
     </footer>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
     <div id="errorBanner" class="error-banner" hidden>
       <span data-text="errorBanner">Something unexpected happened.</span>
       <button id="reloadBtn" type="button" class="btn-soft" data-text="reloadBtn">Reset &amp; reload</button>
@@ -1308,21 +1400,9 @@ pre {
     </section>
 
     <section class="help-section">
-      <h3 data-text="helpPrefs">Preferences</h3>
-      <label class="pref-row" for="tempoSelect">
-        <span data-text="tempoLabel">Winding pace</span>
-        <select id="tempoSelect">
-          <option value="0" data-text="tempoSlow">Slow</option>
-          <option value="1" data-text="tempoCalm">Calm</option>
-          <option value="2" data-text="tempoBrisk">Brisk</option>
-        </select>
-      </label>
-      <p class="muted-note" data-text="soundNote"></p>
-    </section>
-
-    <section class="help-section">
       <h3 data-text="helpPrivacy">Audio &amp; privacy</h3>
       <p id="helpAudioBody"></p>
+      <p class="muted-note" data-text="soundNote"></p>
       <p class="muted-note" data-text="openLinkHint"></p>
     </section>
 
@@ -1369,11 +1449,12 @@ SOFTWARE.</pre></details>
     <div class="share-actions">
       <button id="copyShareBtn" type="button" class="btn-accent" data-text="copyLink">Copy link</button>
       <button id="nativeShareBtn" type="button" class="btn-soft" hidden data-text="nativeShare">System share</button>
+      <button id="previewGiftBtn" type="button" class="btn-soft" data-text="previewGift">Open listener view</button>
     </div>
     <p id="shareStatus" class="muted-note" role="status" aria-live="polite"></p>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1466,7 +1547,8 @@ const messages = {
     "openLinkHint": "Opening a shared link keeps your local draft safe until you choose to edit.",
     "doneTurn": "End of strip — turn again to replay",
     "invalidLink": "Incomplete link; loaded the default strip.",
-    "punchHint": "Tap dots to punch notes"
+    "punchHint": "Tap dots to punch notes",
+    "emptyStripShare": "No notes punched yet — tap a few dots before sharing."
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -1555,7 +1637,8 @@ const messages = {
     "openLinkHint": "開啟朋友分享的連結不會覆寫你的本機草稿，直到你開始編輯為止。",
     "doneTurn": "已播到結尾，再轉一次重聽",
     "invalidLink": "連結不完整，已載入預設紙帶。",
-    "punchHint": "點選格點打孔編曲"
+    "punchHint": "點選格點打孔編曲",
+    "emptyStripShare": "紙帶上還沒有音符，先點幾個格點再分享吧。"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -1644,7 +1727,8 @@ const messages = {
     "openLinkHint": "打开他人分享的链接不会覆盖你的本地草稿。",
     "doneTurn": "已播到结尾，再转一次重听",
     "invalidLink": "链接不完整，已载入默认纸带。",
-    "punchHint": "点选格点打孔编曲"
+    "punchHint": "点选格点打孔编曲",
+    "emptyStripShare": "纸带上还没有音符，先点几个格点再分享吧。"
   },
   "ja": {
     "name": "日本語",
@@ -1733,7 +1817,8 @@ const messages = {
     "openLinkHint": "共有リンクを開いても自分の下書きは上書きされません。",
     "doneTurn": "最後まで鳴りました。もう一度回せます",
     "invalidLink": "リンクが不完全だったため既定の紙テープを開きました。",
-    "punchHint": "点をタップして作曲"
+    "punchHint": "点をタップして作曲",
+    "emptyStripShare": "まだ音符がありません。先にいくつか穴を開けてから共有してください。"
   },
   "ko": {
     "name": "한국어",
@@ -1822,7 +1907,8 @@ const messages = {
     "openLinkHint": "공유 링크를 열어도 내 초안은 덮어쓰지 않습니다.",
     "doneTurn": "끝까지 들었어요. 다시 돌려 재생하세요",
     "invalidLink": "링크가 완전하지 않아 기본 띠를 열었습니다.",
-    "punchHint": "칸을 눌러 멜로디 작성"
+    "punchHint": "칸을 눌러 멜로디 작성",
+    "emptyStripShare": "아직 찍힌 음표가 없습니다. 공유하기 전에 몇 개의 점을 눌러 보세요."
   },
   "es": {
     "name": "Español",
@@ -1911,7 +1997,8 @@ const messages = {
     "openLinkHint": "Abrir un enlace compartido no sobrescribe tu borrador local.",
     "doneTurn": "Fin de la tira — gira otra vez",
     "invalidLink": "Enlace incompleto; se cargó la melodía inicial.",
-    "punchHint": "Toca puntos para perforar"
+    "punchHint": "Toca puntos para perforar",
+    "emptyStripShare": "Aún no hay notas perforadas; toca algunos puntos antes de compartir."
   },
   "pt": {
     "name": "Português",
@@ -2000,7 +2087,8 @@ const messages = {
     "openLinkHint": "Abrir um link compartilhado não apaga seu rascunho local.",
     "doneTurn": "Fim da fita — gire novamente",
     "invalidLink": "Link incompleto; carregando fita padrão.",
-    "punchHint": "Toque para perfurar notas"
+    "punchHint": "Toque para perfurar notas",
+    "emptyStripShare": "Ainda não há notas perfuradas; toque em alguns pontos antes de compartilhar."
   },
   "fr": {
     "name": "Français",
@@ -2089,7 +2177,8 @@ const messages = {
     "openLinkHint": "Un lien partagé n’écrase pas votre brouillon local.",
     "doneTurn": "Fin — tournez encore pour réécouter",
     "invalidLink": "Lien incomplet ; bande par défaut chargée.",
-    "punchHint": "Touchez les points pour composer"
+    "punchHint": "Touchez les points pour composer",
+    "emptyStripShare": "Aucune note perforée pour l’instant — touchez quelques points avant de partager."
   },
   "de": {
     "name": "Deutsch",
@@ -2178,7 +2267,8 @@ const messages = {
     "openLinkHint": "Geteilte Links überschreiben deinen Entwurf nicht.",
     "doneTurn": "Ende — erneut drehen",
     "invalidLink": "Link unvollständig; Standardstreifen geladen.",
-    "punchHint": "Punkte antippen"
+    "punchHint": "Punkte antippen",
+    "emptyStripShare": "Noch keine Noten gestanzt — tippe vor dem Teilen auf einige Punkte."
   },
   "it": {
     "name": "Italiano",
@@ -2267,7 +2357,8 @@ const messages = {
     "openLinkHint": "Un link condiviso non sovrascrive la tua bozza locale.",
     "doneTurn": "Fine — gira ancora per riascoltare",
     "invalidLink": "Link incompleto; caricata striscia predefinita.",
-    "punchHint": "Tocca i punti per comporre"
+    "punchHint": "Tocca i punti per comporre",
+    "emptyStripShare": "Nessuna nota perforata: tocca alcuni punti prima di condividere."
   },
   "ru": {
     "name": "Русский",
@@ -2356,7 +2447,8 @@ const messages = {
     "openLinkHint": "Общая ссылка не перезаписывает ваш черновик.",
     "doneTurn": "Конец — поверните ещё раз",
     "invalidLink": "Ссылка неполная; загружен шаблон.",
-    "punchHint": "Нажмите на точки"
+    "punchHint": "Нажмите на точки",
+    "emptyStripShare": "Нот ещё нет — нажмите на несколько точек, прежде чем делиться."
   },
   "tr": {
     "name": "Türkçe",
@@ -2445,7 +2537,8 @@ const messages = {
     "openLinkHint": "Paylaşılan bağlantılar taslağınızı silmez.",
     "doneTurn": "Bitti — tekrar çevirin",
     "invalidLink": "Eksik bağlantı; varsayılan şerit açıldı.",
-    "punchHint": "Delmek için dokunun"
+    "punchHint": "Delmek için dokunun",
+    "emptyStripShare": "Henüz delinmiş nota yok — paylaşmadan önce birkaç noktaya dokunun."
   },
   "ar": {
     "name": "العربية",
@@ -2534,7 +2627,8 @@ const messages = {
     "openLinkHint": "فتح رابط مشارك لا يحذف مسودتك المحلية.",
     "doneTurn": "النهاية — أدِر مجددًا",
     "invalidLink": "رابط غير مكتمل؛ فُتح الشريط الافتراضي.",
-    "punchHint": "انقر لثقب النغمات"
+    "punchHint": "انقر لثقب النغمات",
+    "emptyStripShare": "لا توجد نغمات مثقوبة بعد — انقر على بضع نقاط قبل المشاركة."
   },
   "hi": {
     "name": "हिन्दी",
@@ -2623,7 +2717,8 @@ const messages = {
     "openLinkHint": "साझा लिंक आपका ड्राफ्ट नहीं मिटाता।",
     "doneTurn": "समाप्त — फिर से घुमाएँ",
     "invalidLink": "अधूरा लिंक; डिफ़ॉल्ट पट्टी खुली।",
-    "punchHint": "धुन बनाने के लिए टैप करें"
+    "punchHint": "धुन बनाने के लिए टैप करें",
+    "emptyStripShare": "अभी कोई स्वर नहीं बनाया गया है — साझा करने से पहले कुछ बिंदुओं पर टैप करें।"
   },
   "bn": {
     "name": "বাংলা",
@@ -2712,7 +2807,8 @@ const messages = {
     "openLinkHint": "শেয়ার করা লিংক আপনার খসড়া মুছবে না।",
     "doneTurn": "শেষ — আবার ঘোরান",
     "invalidLink": "লিংক অসম্পূর্ণ; ডিফল্ট ফিতা খোলা হয়েছে।",
-    "punchHint": "বিন্দুতে ট্যাপ করুন"
+    "punchHint": "বিন্দুতে ট্যাপ করুন",
+    "emptyStripShare": "এখনও কোনো সুর খোদাই করা হয়নি — শেয়ার করার আগে কয়েকটি বিন্দুতে ট্যাপ করুন।"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -2801,7 +2897,8 @@ const messages = {
     "openLinkHint": "Tautan bersama tidak menimpa draf lokal.",
     "doneTurn": "Selesai — putar lagi",
     "invalidLink": "Tautan tidak lengkap; membuka pita bawaan.",
-    "punchHint": "Ketuk titik untuk menyusun"
+    "punchHint": "Ketuk titik untuk menyusun",
+    "emptyStripShare": "Belum ada nada yang dilubangi — ketuk beberapa titik sebelum berbagi."
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -2890,7 +2987,8 @@ const messages = {
     "openLinkHint": "Liên kết chia sẻ không ghi đè bản nháp của bạn.",
     "doneTurn": "Hết dải — quay lại để nghe",
     "invalidLink": "Liên kết thiếu; đã mở dải mặc định.",
-    "punchHint": "Chạm chấm để soạn"
+    "punchHint": "Chạm chấm để soạn",
+    "emptyStripShare": "Chưa có nốt nào được đục — hãy chạm vài chấm trước khi chia sẻ."
   },
   "th": {
     "name": "ไทย",
@@ -2979,7 +3077,8 @@ const messages = {
     "openLinkHint": "ลิงก์ที่แชร์จะไม่ทับฉบับร่างของคุณ",
     "doneTurn": "จบแล้ว — หมุนอีกครั้งเพื่อฟังซ้ำ",
     "invalidLink": "ลิงก์ไม่สมบูรณ์ เปิดแถบเริ่มต้นแล้ว",
-    "punchHint": "แตะจุดเพื่อแต่งเพลง"
+    "punchHint": "แตะจุดเพื่อแต่งเพลง",
+    "emptyStripShare": "ยังไม่มีโน้ตที่เจาะไว้ — แตะจุดสักสองสามจุดก่อนแชร์"
   }
 };
 
@@ -3650,7 +3749,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   const STORAGE_DRAFT = APP_SLUG + '.draft';
   const STORAGE_PREFS = APP_SLUG + '.prefs';
   const PUBLIC_BASE = 'https://peterkuo.github.io/' + APP_SLUG + '/';
-  const BEATS_PER_REV = 4; // 1 full crank turn = 4 beats
+  const BEATS_PER_REV = 8; // 1 full crank turn = 8 beats (2 turns for 16 beats)
   const RAD_PER_BEAT = (Math.PI * 2) / BEATS_PER_REV;
   const CRANK_CIRCUMFERENCE = 2 * Math.PI * 76; // r=76 in SVG viewBox
 
@@ -3791,6 +3890,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   const shareUrlInput = el('shareUrl');
   const copyShareBtn = el('copyShareBtn');
   const nativeShareBtn = el('nativeShareBtn');
+  const previewGiftBtn = el('previewGiftBtn');
   const shareStatus = el('shareStatus');
   const toastEl = el('toast');
   const beatBtns = [el('beats8'), el('beats12'), el('beats16')];
@@ -3799,11 +3899,21 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   function showToast(msg) {
     toastEl.textContent = msg;
+    if (typeof toastEl.showPopover === 'function') {
+      try { toastEl.showPopover(); } catch {}
+    }
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show');
-    }, 1800);
+      if (typeof toastEl.hidePopover === 'function') {
+        setTimeout(() => {
+          if (!toastEl.classList.contains('show')) {
+            try { toastEl.hidePopover(); } catch {}
+          }
+        }, 220);
+      }
+    }, 2000);
   }
 
   function loadDraftAndPrefs() {
@@ -3853,6 +3963,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         grid: state.grid,
         note: state.note
       }));
+      state.dirty = false;
     } catch {}
   }
 
@@ -3912,11 +4023,12 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     return window.matchMedia('(max-width: 520px)').matches ? 28 : 38;
   }
 
-  // Build sprocket rows
+  // Build sprocket rows (with subtle 1, 5, 9, 13 beat ruler on top compose strip)
   function fillSprocketRows(container, beats, includePad) {
     const top = container.querySelector('.sprocket-top');
     const bottom = container.querySelector('.sprocket-bottom');
     for (const row of [top, bottom]) {
+      const isComposeTop = includePad && row === top;
       row.textContent = '';
       if (includePad) {
         const pad = document.createElement('div');
@@ -3926,9 +4038,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       for (let c = 0; c < beats; c++) {
         const cell = document.createElement('div');
         cell.className = 'sprocket-hole-cell';
-        const hole = document.createElement('span');
-        hole.className = 'sprocket-hole';
-        cell.append(hole);
+        if (isComposeTop && c % 4 === 0) {
+          const num = document.createElement('span');
+          num.className = 'sprocket-beat-num';
+          num.textContent = String(c + 1);
+          cell.append(num);
+        } else {
+          const hole = document.createElement('span');
+          hole.className = 'sprocket-hole';
+          cell.append(hole);
+        }
         row.append(cell);
       }
     }
@@ -3985,6 +4104,13 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   function setBeats(newBeats) {
     if (!core.BEAT_OPTIONS.includes(newBeats) || newBeats === state.beats) return;
     stopTurning();
+    undoSnapshot = {
+      presetId: state.presetId,
+      beats: state.beats,
+      tempoIndex: state.tempoIndex,
+      grid: core.cloneGrid(state.grid, state.beats),
+      note: state.note
+    };
     state.beats = newBeats;
     state.grid = core.cloneGrid(state.grid, newBeats);
     state.presetId = null;
@@ -3994,6 +4120,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     renderStrip();
     updateControls();
     saveDraft();
+    disarmClear();
   }
 
   // Render Compose grid + Receive sliding paper + brass comb teeth
@@ -4001,6 +4128,22 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   let receiveHoleNodes = []; // [col] -> [el, ...]
   let combTineNodes = []; // [row] -> el
   let pitchRowNodes = []; // [row] -> el
+  let rovingCol = 0;
+  let rovingRow = 0;
+
+  function setRovingFocus(col, row, focusEl) {
+    const nextCol = Math.max(0, Math.min(state.beats - 1, col));
+    const nextRow = Math.max(0, Math.min(core.PITCH_COUNT - 1, row));
+    const prevBtn = composeCells[rovingCol]?.[rovingRow];
+    if (prevBtn) prevBtn.tabIndex = -1;
+    rovingCol = nextCol;
+    rovingRow = nextRow;
+    const nextBtn = composeCells[rovingCol]?.[rovingRow];
+    if (nextBtn) {
+      nextBtn.tabIndex = 0;
+      if (focusEl) nextBtn.focus();
+    }
+  }
 
   function renderStrip() {
     const beats = state.beats;
@@ -4011,6 +4154,9 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     cellsLayer.textContent = '';
     composeCells = Array.from({ length: beats }, () => new Array(core.PITCH_COUNT));
     pitchRowNodes = [];
+
+    rovingCol = Math.min(rovingCol, beats - 1);
+    rovingRow = Math.min(rovingRow, core.PITCH_COUNT - 1);
 
     for (let r = 0; r < core.PITCH_COUNT; r++) {
       const pitch = core.PITCHES[r];
@@ -4026,12 +4172,22 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'punch-cell' + (c > 0 && c % 4 === 0 ? ' beat-major' : '');
+        btn.tabIndex = (c === rovingCol && r === rovingRow) ? 0 : -1;
         btn.setAttribute('aria-pressed', String(punched));
         btn.setAttribute('aria-label', pitch.name + ' · ' + t('stepLabel') + ' ' + (c + 1));
         const dot = document.createElement('span');
         dot.className = 'punch-dot';
         btn.append(dot);
-        btn.addEventListener('click', () => toggleCell(c, r));
+        btn.addEventListener('click', () => {
+          setRovingFocus(c, r, false);
+          toggleCell(c, r);
+        });
+        btn.addEventListener('keydown', e => {
+          if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c + 1, r, true); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c - 1, r, true); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c, r + 1, true); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c, r - 1, true); }
+        });
         row.append(btn);
         composeCells[c][r] = btn;
       }
@@ -4157,12 +4313,13 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     receiveViewport.hidden = !isReceive;
     clearBtn.hidden = isReceive;
     undoBtn.hidden = isReceive || !undoSnapshot;
+    modeToggleBtn.hidden = !isReceive;
 
     const noteText = state.note.trim();
     listenerNote.textContent = noteText || t('noteEmpty');
     listenerBeats.textContent = String(state.beats) + ' ' + t('stepLabel');
     stripHint.textContent = isReceive ? t('crankLabel') : t('punchHint');
-    modeToggleBtn.textContent = isReceive ? t('editStrip') : t('previewGift');
+    modeToggleBtn.textContent = t('editStrip');
 
     for (const btn of beatBtns) {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.beats) === state.beats));
@@ -4271,6 +4428,17 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     let next = prev + deltaBeats;
     if (next < 0) next = 0;
     if (next >= state.beats) {
+      if (deltaBeats > 0) {
+        const startIdx = Math.floor(prev);
+        if (prev === 0 && lastTriggeredBeat < 0) {
+          lastTriggeredBeat = 0;
+          triggerBeat(0);
+        }
+        for (let b = Math.max(lastTriggeredBeat + 1, startIdx + 1); b < state.beats; b++) {
+          lastTriggeredBeat = b;
+          triggerBeat(b);
+        }
+      }
       next = state.beats;
       playPos = next;
       crankAngleRad += (next - prev) * RAD_PER_BEAT;
@@ -4307,8 +4475,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         }
       }
     } else {
-      lastTriggeredBeat = Math.floor(next);
-      lastTickBucket = Math.floor(next * 4);
+      lastTriggeredBeat = next <= 0 ? -1 : Math.floor(next);
+      lastTickBucket = next <= 0 ? -1 : Math.floor(next * 4);
     }
 
     if (statusLine.textContent === t('doneTurn')) statusLine.textContent = '';
@@ -4472,6 +4640,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     const idx = Number(tempoSelect.value);
     if (Number.isInteger(idx) && idx >= 0 && idx < core.TEMPOS.length) {
       state.tempoIndex = idx;
+      state.dirty = true;
+      openedFromSharedLink = false;
       saveDraft();
     }
   });
@@ -4485,13 +4655,23 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     updateControls();
   });
 
-  // Mode toggle (Compose <-> Listener Preview)
+  // Mode toggle (Listener -> Compose) & Share-dialog preview (Compose -> Listener)
   modeToggleBtn.addEventListener('click', () => {
     stopTurning();
-    state.mode = state.mode === 'receive' ? 'compose' : 'receive';
+    state.mode = 'compose';
     resetPlayhead();
     updateControls();
   });
+
+  if (previewGiftBtn) {
+    previewGiftBtn.addEventListener('click', () => {
+      if (shareDialog.open) shareDialog.close();
+      stopTurning();
+      state.mode = 'receive';
+      resetPlayhead();
+      updateControls();
+    });
+  }
 
   // Clear with two-tap confirm + Undo
   function disarmClear() {
@@ -4564,10 +4744,15 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   }
 
   shareBtn.addEventListener('click', () => {
+    if (core.countPunches(state.grid) === 0) {
+      showToast(t('emptyStripShare'));
+      return;
+    }
     const url = buildShareUrl();
     shareUrlInput.value = url;
     shareStatus.textContent = '';
     nativeShareBtn.hidden = typeof navigator.share !== 'function';
+    if (previewGiftBtn) previewGiftBtn.hidden = state.mode === 'receive';
     shareDialog.showModal();
   });
 
@@ -4680,8 +4865,21 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     crankWheel.setAttribute('aria-label', dict.crankLabel);
     noteInput.placeholder = dict.notePlaceholder;
     noteInput.setAttribute('aria-label', dict.noteAria);
+    tempoSelect.setAttribute('aria-label', dict.tempoLabel);
     composeViewport.setAttribute('aria-label', dict.stripAria);
     shareUrlInput.setAttribute('aria-label', dict.shareTitle);
+
+    // Sync unedited default preset note to the newly selected language
+    if (state.presetId) {
+      const activePreset = core.findPreset(state.presetId);
+      if (activePreset) {
+        const matchesDefault = Object.values(messages).some(m => m[activePreset.noteKey] === state.note);
+        if (matchesDefault) {
+          state.note = dict[activePreset.noteKey] || state.note;
+          noteInput.value = state.note;
+        }
+      }
+    }
 
     for (const node of document.querySelectorAll('[data-text]')) {
       const k = node.dataset.text;
@@ -4731,7 +4929,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   });
 
   // Expose safe busy guard for manual Service Worker update reload check
-  window.isMusicStripBusy = () => holdActive || autoActive || dragPointerId !== null || state.dirty;
+  window.isMusicStripBusy = () => holdActive || autoActive || dragPointerId !== null || state.dirty || document.activeElement === noteInput;
 
   // Boot sequence
   const loadedDraft = loadDraftAndPrefs();

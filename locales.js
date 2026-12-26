@@ -88,7 +88,8 @@ const messages = {
     "openLinkHint": "Opening a shared link keeps your local draft safe until you choose to edit.",
     "doneTurn": "End of strip — turn again to replay",
     "invalidLink": "Incomplete link; loaded the default strip.",
-    "punchHint": "Tap dots to punch notes"
+    "punchHint": "Tap dots to punch notes",
+    "emptyStripShare": "No notes punched yet — tap a few dots before sharing."
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -177,7 +178,8 @@ const messages = {
     "openLinkHint": "開啟朋友分享的連結不會覆寫你的本機草稿，直到你開始編輯為止。",
     "doneTurn": "已播到結尾，再轉一次重聽",
     "invalidLink": "連結不完整，已載入預設紙帶。",
-    "punchHint": "點選格點打孔編曲"
+    "punchHint": "點選格點打孔編曲",
+    "emptyStripShare": "紙帶上還沒有音符，先點幾個格點再分享吧。"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -266,7 +268,8 @@ const messages = {
     "openLinkHint": "打开他人分享的链接不会覆盖你的本地草稿。",
     "doneTurn": "已播到结尾，再转一次重听",
     "invalidLink": "链接不完整，已载入默认纸带。",
-    "punchHint": "点选格点打孔编曲"
+    "punchHint": "点选格点打孔编曲",
+    "emptyStripShare": "纸带上还没有音符，先点几个格点再分享吧。"
   },
   "ja": {
     "name": "日本語",
@@ -355,7 +358,8 @@ const messages = {
     "openLinkHint": "共有リンクを開いても自分の下書きは上書きされません。",
     "doneTurn": "最後まで鳴りました。もう一度回せます",
     "invalidLink": "リンクが不完全だったため既定の紙テープを開きました。",
-    "punchHint": "点をタップして作曲"
+    "punchHint": "点をタップして作曲",
+    "emptyStripShare": "まだ音符がありません。先にいくつか穴を開けてから共有してください。"
   },
   "ko": {
     "name": "한국어",
@@ -444,7 +448,8 @@ const messages = {
     "openLinkHint": "공유 링크를 열어도 내 초안은 덮어쓰지 않습니다.",
     "doneTurn": "끝까지 들었어요. 다시 돌려 재생하세요",
     "invalidLink": "링크가 완전하지 않아 기본 띠를 열었습니다.",
-    "punchHint": "칸을 눌러 멜로디 작성"
+    "punchHint": "칸을 눌러 멜로디 작성",
+    "emptyStripShare": "아직 찍힌 음표가 없습니다. 공유하기 전에 몇 개의 점을 눌러 보세요."
   },
   "es": {
     "name": "Español",
@@ -533,7 +538,8 @@ const messages = {
     "openLinkHint": "Abrir un enlace compartido no sobrescribe tu borrador local.",
     "doneTurn": "Fin de la tira — gira otra vez",
     "invalidLink": "Enlace incompleto; se cargó la melodía inicial.",
-    "punchHint": "Toca puntos para perforar"
+    "punchHint": "Toca puntos para perforar",
+    "emptyStripShare": "Aún no hay notas perforadas; toca algunos puntos antes de compartir."
   },
   "pt": {
     "name": "Português",
@@ -622,7 +628,8 @@ const messages = {
     "openLinkHint": "Abrir um link compartilhado não apaga seu rascunho local.",
     "doneTurn": "Fim da fita — gire novamente",
     "invalidLink": "Link incompleto; carregando fita padrão.",
-    "punchHint": "Toque para perfurar notas"
+    "punchHint": "Toque para perfurar notas",
+    "emptyStripShare": "Ainda não há notas perfuradas; toque em alguns pontos antes de compartilhar."
   },
   "fr": {
     "name": "Français",
@@ -711,7 +718,8 @@ const messages = {
     "openLinkHint": "Un lien partagé n’écrase pas votre brouillon local.",
     "doneTurn": "Fin — tournez encore pour réécouter",
     "invalidLink": "Lien incomplet ; bande par défaut chargée.",
-    "punchHint": "Touchez les points pour composer"
+    "punchHint": "Touchez les points pour composer",
+    "emptyStripShare": "Aucune note perforée pour l’instant — touchez quelques points avant de partager."
   },
   "de": {
     "name": "Deutsch",
@@ -800,7 +808,8 @@ const messages = {
     "openLinkHint": "Geteilte Links überschreiben deinen Entwurf nicht.",
     "doneTurn": "Ende — erneut drehen",
     "invalidLink": "Link unvollständig; Standardstreifen geladen.",
-    "punchHint": "Punkte antippen"
+    "punchHint": "Punkte antippen",
+    "emptyStripShare": "Noch keine Noten gestanzt — tippe vor dem Teilen auf einige Punkte."
   },
   "it": {
     "name": "Italiano",
@@ -889,7 +898,8 @@ const messages = {
     "openLinkHint": "Un link condiviso non sovrascrive la tua bozza locale.",
     "doneTurn": "Fine — gira ancora per riascoltare",
     "invalidLink": "Link incompleto; caricata striscia predefinita.",
-    "punchHint": "Tocca i punti per comporre"
+    "punchHint": "Tocca i punti per comporre",
+    "emptyStripShare": "Nessuna nota perforata: tocca alcuni punti prima di condividere."
   },
   "ru": {
     "name": "Русский",
@@ -978,7 +988,8 @@ const messages = {
     "openLinkHint": "Общая ссылка не перезаписывает ваш черновик.",
     "doneTurn": "Конец — поверните ещё раз",
     "invalidLink": "Ссылка неполная; загружен шаблон.",
-    "punchHint": "Нажмите на точки"
+    "punchHint": "Нажмите на точки",
+    "emptyStripShare": "Нот ещё нет — нажмите на несколько точек, прежде чем делиться."
   },
   "tr": {
     "name": "Türkçe",
@@ -1067,7 +1078,8 @@ const messages = {
     "openLinkHint": "Paylaşılan bağlantılar taslağınızı silmez.",
     "doneTurn": "Bitti — tekrar çevirin",
     "invalidLink": "Eksik bağlantı; varsayılan şerit açıldı.",
-    "punchHint": "Delmek için dokunun"
+    "punchHint": "Delmek için dokunun",
+    "emptyStripShare": "Henüz delinmiş nota yok — paylaşmadan önce birkaç noktaya dokunun."
   },
   "ar": {
     "name": "العربية",
@@ -1156,7 +1168,8 @@ const messages = {
     "openLinkHint": "فتح رابط مشارك لا يحذف مسودتك المحلية.",
     "doneTurn": "النهاية — أدِر مجددًا",
     "invalidLink": "رابط غير مكتمل؛ فُتح الشريط الافتراضي.",
-    "punchHint": "انقر لثقب النغمات"
+    "punchHint": "انقر لثقب النغمات",
+    "emptyStripShare": "لا توجد نغمات مثقوبة بعد — انقر على بضع نقاط قبل المشاركة."
   },
   "hi": {
     "name": "हिन्दी",
@@ -1245,7 +1258,8 @@ const messages = {
     "openLinkHint": "साझा लिंक आपका ड्राफ्ट नहीं मिटाता।",
     "doneTurn": "समाप्त — फिर से घुमाएँ",
     "invalidLink": "अधूरा लिंक; डिफ़ॉल्ट पट्टी खुली।",
-    "punchHint": "धुन बनाने के लिए टैप करें"
+    "punchHint": "धुन बनाने के लिए टैप करें",
+    "emptyStripShare": "अभी कोई स्वर नहीं बनाया गया है — साझा करने से पहले कुछ बिंदुओं पर टैप करें।"
   },
   "bn": {
     "name": "বাংলা",
@@ -1334,7 +1348,8 @@ const messages = {
     "openLinkHint": "শেয়ার করা লিংক আপনার খসড়া মুছবে না।",
     "doneTurn": "শেষ — আবার ঘোরান",
     "invalidLink": "লিংক অসম্পূর্ণ; ডিফল্ট ফিতা খোলা হয়েছে।",
-    "punchHint": "বিন্দুতে ট্যাপ করুন"
+    "punchHint": "বিন্দুতে ট্যাপ করুন",
+    "emptyStripShare": "এখনও কোনো সুর খোদাই করা হয়নি — শেয়ার করার আগে কয়েকটি বিন্দুতে ট্যাপ করুন।"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1423,7 +1438,8 @@ const messages = {
     "openLinkHint": "Tautan bersama tidak menimpa draf lokal.",
     "doneTurn": "Selesai — putar lagi",
     "invalidLink": "Tautan tidak lengkap; membuka pita bawaan.",
-    "punchHint": "Ketuk titik untuk menyusun"
+    "punchHint": "Ketuk titik untuk menyusun",
+    "emptyStripShare": "Belum ada nada yang dilubangi — ketuk beberapa titik sebelum berbagi."
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1512,7 +1528,8 @@ const messages = {
     "openLinkHint": "Liên kết chia sẻ không ghi đè bản nháp của bạn.",
     "doneTurn": "Hết dải — quay lại để nghe",
     "invalidLink": "Liên kết thiếu; đã mở dải mặc định.",
-    "punchHint": "Chạm chấm để soạn"
+    "punchHint": "Chạm chấm để soạn",
+    "emptyStripShare": "Chưa có nốt nào được đục — hãy chạm vài chấm trước khi chia sẻ."
   },
   "th": {
     "name": "ไทย",
@@ -1601,7 +1618,8 @@ const messages = {
     "openLinkHint": "ลิงก์ที่แชร์จะไม่ทับฉบับร่างของคุณ",
     "doneTurn": "จบแล้ว — หมุนอีกครั้งเพื่อฟังซ้ำ",
     "invalidLink": "ลิงก์ไม่สมบูรณ์ เปิดแถบเริ่มต้นแล้ว",
-    "punchHint": "แตะจุดเพื่อแต่งเพลง"
+    "punchHint": "แตะจุดเพื่อแต่งเพลง",
+    "emptyStripShare": "ยังไม่มีโน้ตที่เจาะไว้ — แตะจุดสักสองสามจุดก่อนแชร์"
   }
 };
 

@@ -7,7 +7,7 @@
   const STORAGE_DRAFT = APP_SLUG + '.draft';
   const STORAGE_PREFS = APP_SLUG + '.prefs';
   const PUBLIC_BASE = 'https://peterkuo.github.io/' + APP_SLUG + '/';
-  const BEATS_PER_REV = 4; // 1 full crank turn = 4 beats
+  const BEATS_PER_REV = 8; // 1 full crank turn = 8 beats (2 turns for 16 beats)
   const RAD_PER_BEAT = (Math.PI * 2) / BEATS_PER_REV;
   const CRANK_CIRCUMFERENCE = 2 * Math.PI * 76; // r=76 in SVG viewBox
 
@@ -148,6 +148,7 @@
   const shareUrlInput = el('shareUrl');
   const copyShareBtn = el('copyShareBtn');
   const nativeShareBtn = el('nativeShareBtn');
+  const previewGiftBtn = el('previewGiftBtn');
   const shareStatus = el('shareStatus');
   const toastEl = el('toast');
   const beatBtns = [el('beats8'), el('beats12'), el('beats16')];
@@ -156,11 +157,21 @@
 
   function showToast(msg) {
     toastEl.textContent = msg;
+    if (typeof toastEl.showPopover === 'function') {
+      try { toastEl.showPopover(); } catch {}
+    }
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show');
-    }, 1800);
+      if (typeof toastEl.hidePopover === 'function') {
+        setTimeout(() => {
+          if (!toastEl.classList.contains('show')) {
+            try { toastEl.hidePopover(); } catch {}
+          }
+        }, 220);
+      }
+    }, 2000);
   }
 
   function loadDraftAndPrefs() {
@@ -210,6 +221,7 @@
         grid: state.grid,
         note: state.note
       }));
+      state.dirty = false;
     } catch {}
   }
 
@@ -269,11 +281,12 @@
     return window.matchMedia('(max-width: 520px)').matches ? 28 : 38;
   }
 
-  // Build sprocket rows
+  // Build sprocket rows (with subtle 1, 5, 9, 13 beat ruler on top compose strip)
   function fillSprocketRows(container, beats, includePad) {
     const top = container.querySelector('.sprocket-top');
     const bottom = container.querySelector('.sprocket-bottom');
     for (const row of [top, bottom]) {
+      const isComposeTop = includePad && row === top;
       row.textContent = '';
       if (includePad) {
         const pad = document.createElement('div');
@@ -283,9 +296,16 @@
       for (let c = 0; c < beats; c++) {
         const cell = document.createElement('div');
         cell.className = 'sprocket-hole-cell';
-        const hole = document.createElement('span');
-        hole.className = 'sprocket-hole';
-        cell.append(hole);
+        if (isComposeTop && c % 4 === 0) {
+          const num = document.createElement('span');
+          num.className = 'sprocket-beat-num';
+          num.textContent = String(c + 1);
+          cell.append(num);
+        } else {
+          const hole = document.createElement('span');
+          hole.className = 'sprocket-hole';
+          cell.append(hole);
+        }
         row.append(cell);
       }
     }
@@ -342,6 +362,13 @@
   function setBeats(newBeats) {
     if (!core.BEAT_OPTIONS.includes(newBeats) || newBeats === state.beats) return;
     stopTurning();
+    undoSnapshot = {
+      presetId: state.presetId,
+      beats: state.beats,
+      tempoIndex: state.tempoIndex,
+      grid: core.cloneGrid(state.grid, state.beats),
+      note: state.note
+    };
     state.beats = newBeats;
     state.grid = core.cloneGrid(state.grid, newBeats);
     state.presetId = null;
@@ -351,6 +378,7 @@
     renderStrip();
     updateControls();
     saveDraft();
+    disarmClear();
   }
 
   // Render Compose grid + Receive sliding paper + brass comb teeth
@@ -358,6 +386,22 @@
   let receiveHoleNodes = []; // [col] -> [el, ...]
   let combTineNodes = []; // [row] -> el
   let pitchRowNodes = []; // [row] -> el
+  let rovingCol = 0;
+  let rovingRow = 0;
+
+  function setRovingFocus(col, row, focusEl) {
+    const nextCol = Math.max(0, Math.min(state.beats - 1, col));
+    const nextRow = Math.max(0, Math.min(core.PITCH_COUNT - 1, row));
+    const prevBtn = composeCells[rovingCol]?.[rovingRow];
+    if (prevBtn) prevBtn.tabIndex = -1;
+    rovingCol = nextCol;
+    rovingRow = nextRow;
+    const nextBtn = composeCells[rovingCol]?.[rovingRow];
+    if (nextBtn) {
+      nextBtn.tabIndex = 0;
+      if (focusEl) nextBtn.focus();
+    }
+  }
 
   function renderStrip() {
     const beats = state.beats;
@@ -368,6 +412,9 @@
     cellsLayer.textContent = '';
     composeCells = Array.from({ length: beats }, () => new Array(core.PITCH_COUNT));
     pitchRowNodes = [];
+
+    rovingCol = Math.min(rovingCol, beats - 1);
+    rovingRow = Math.min(rovingRow, core.PITCH_COUNT - 1);
 
     for (let r = 0; r < core.PITCH_COUNT; r++) {
       const pitch = core.PITCHES[r];
@@ -383,12 +430,22 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'punch-cell' + (c > 0 && c % 4 === 0 ? ' beat-major' : '');
+        btn.tabIndex = (c === rovingCol && r === rovingRow) ? 0 : -1;
         btn.setAttribute('aria-pressed', String(punched));
         btn.setAttribute('aria-label', pitch.name + ' · ' + t('stepLabel') + ' ' + (c + 1));
         const dot = document.createElement('span');
         dot.className = 'punch-dot';
         btn.append(dot);
-        btn.addEventListener('click', () => toggleCell(c, r));
+        btn.addEventListener('click', () => {
+          setRovingFocus(c, r, false);
+          toggleCell(c, r);
+        });
+        btn.addEventListener('keydown', e => {
+          if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c + 1, r, true); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c - 1, r, true); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c, r + 1, true); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setRovingFocus(c, r - 1, true); }
+        });
         row.append(btn);
         composeCells[c][r] = btn;
       }
@@ -514,12 +571,13 @@
     receiveViewport.hidden = !isReceive;
     clearBtn.hidden = isReceive;
     undoBtn.hidden = isReceive || !undoSnapshot;
+    modeToggleBtn.hidden = !isReceive;
 
     const noteText = state.note.trim();
     listenerNote.textContent = noteText || t('noteEmpty');
     listenerBeats.textContent = String(state.beats) + ' ' + t('stepLabel');
     stripHint.textContent = isReceive ? t('crankLabel') : t('punchHint');
-    modeToggleBtn.textContent = isReceive ? t('editStrip') : t('previewGift');
+    modeToggleBtn.textContent = t('editStrip');
 
     for (const btn of beatBtns) {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.beats) === state.beats));
@@ -628,6 +686,17 @@
     let next = prev + deltaBeats;
     if (next < 0) next = 0;
     if (next >= state.beats) {
+      if (deltaBeats > 0) {
+        const startIdx = Math.floor(prev);
+        if (prev === 0 && lastTriggeredBeat < 0) {
+          lastTriggeredBeat = 0;
+          triggerBeat(0);
+        }
+        for (let b = Math.max(lastTriggeredBeat + 1, startIdx + 1); b < state.beats; b++) {
+          lastTriggeredBeat = b;
+          triggerBeat(b);
+        }
+      }
       next = state.beats;
       playPos = next;
       crankAngleRad += (next - prev) * RAD_PER_BEAT;
@@ -664,8 +733,8 @@
         }
       }
     } else {
-      lastTriggeredBeat = Math.floor(next);
-      lastTickBucket = Math.floor(next * 4);
+      lastTriggeredBeat = next <= 0 ? -1 : Math.floor(next);
+      lastTickBucket = next <= 0 ? -1 : Math.floor(next * 4);
     }
 
     if (statusLine.textContent === t('doneTurn')) statusLine.textContent = '';
@@ -829,6 +898,8 @@
     const idx = Number(tempoSelect.value);
     if (Number.isInteger(idx) && idx >= 0 && idx < core.TEMPOS.length) {
       state.tempoIndex = idx;
+      state.dirty = true;
+      openedFromSharedLink = false;
       saveDraft();
     }
   });
@@ -842,13 +913,23 @@
     updateControls();
   });
 
-  // Mode toggle (Compose <-> Listener Preview)
+  // Mode toggle (Listener -> Compose) & Share-dialog preview (Compose -> Listener)
   modeToggleBtn.addEventListener('click', () => {
     stopTurning();
-    state.mode = state.mode === 'receive' ? 'compose' : 'receive';
+    state.mode = 'compose';
     resetPlayhead();
     updateControls();
   });
+
+  if (previewGiftBtn) {
+    previewGiftBtn.addEventListener('click', () => {
+      if (shareDialog.open) shareDialog.close();
+      stopTurning();
+      state.mode = 'receive';
+      resetPlayhead();
+      updateControls();
+    });
+  }
 
   // Clear with two-tap confirm + Undo
   function disarmClear() {
@@ -921,10 +1002,15 @@
   }
 
   shareBtn.addEventListener('click', () => {
+    if (core.countPunches(state.grid) === 0) {
+      showToast(t('emptyStripShare'));
+      return;
+    }
     const url = buildShareUrl();
     shareUrlInput.value = url;
     shareStatus.textContent = '';
     nativeShareBtn.hidden = typeof navigator.share !== 'function';
+    if (previewGiftBtn) previewGiftBtn.hidden = state.mode === 'receive';
     shareDialog.showModal();
   });
 
@@ -1037,8 +1123,21 @@
     crankWheel.setAttribute('aria-label', dict.crankLabel);
     noteInput.placeholder = dict.notePlaceholder;
     noteInput.setAttribute('aria-label', dict.noteAria);
+    tempoSelect.setAttribute('aria-label', dict.tempoLabel);
     composeViewport.setAttribute('aria-label', dict.stripAria);
     shareUrlInput.setAttribute('aria-label', dict.shareTitle);
+
+    // Sync unedited default preset note to the newly selected language
+    if (state.presetId) {
+      const activePreset = core.findPreset(state.presetId);
+      if (activePreset) {
+        const matchesDefault = Object.values(messages).some(m => m[activePreset.noteKey] === state.note);
+        if (matchesDefault) {
+          state.note = dict[activePreset.noteKey] || state.note;
+          noteInput.value = state.note;
+        }
+      }
+    }
 
     for (const node of document.querySelectorAll('[data-text]')) {
       const k = node.dataset.text;
@@ -1088,7 +1187,7 @@
   });
 
   // Expose safe busy guard for manual Service Worker update reload check
-  window.isMusicStripBusy = () => holdActive || autoActive || dragPointerId !== null || state.dirty;
+  window.isMusicStripBusy = () => holdActive || autoActive || dragPointerId !== null || state.dirty || document.activeElement === noteInput;
 
   // Boot sequence
   const loadedDraft = loadDraftAndPrefs();
